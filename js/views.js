@@ -76,7 +76,7 @@ export function workout(S) {
       return `<section class="card"><h3>${esc(e.name)}</h3>${cap('Ostatnio')}${e.sets.map((s, j) =>
         `<div class="row"><div class="n"><b>Seria ${j + 1}</b><span>${p.find(x => x.n === j) ? result(p.find(x => x.n === j)) : 'brak'}</span></div>${field('w', s.id, s.w, 'Ciężar w kg, seria ' + (j + 1))}${field('r', s.id, s.r, 'Powtórzenia, seria ' + (j + 1))}
         <button class="tick" id="t-${esc(s.id)}" data-a="tick" data-id="${esc(s.id)}" aria-pressed="${!!s.d}" aria-label="Seria ${j + 1} zrobiona">${svg('ok')}</button></div>`).join('')}
-        <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button></div></section>`;
+        <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button><button class="less" id="ds-${esc(e.id)}" data-a="dropset" data-id="${esc(e.id)}" ${e.sets.length < 2 ? 'disabled' : ''}>− Usuń serię</button></div></section>`;
     }).join('') +
     `<div class="btns"><button class="pri" id="finish" data-a="finish">Zakończ trening</button><button class="txt danger" id="abandon" data-a="abandon">Porzuć bez zapisywania</button></div>`;
 }

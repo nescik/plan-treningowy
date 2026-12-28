@@ -76,3 +76,4 @@ dialog{width:min(420px,calc(100% - 32px));border:0;border-radius:18px;background
 dialog p{color:var(--mute);margin-top:8px}
 dialog::backdrop{background:#000a}
 .ex-list.card{margin-top:22px;padding:4px 14px}
+.exfoot .less{margin-right:-10px;color:var(--mute)}

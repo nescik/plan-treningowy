@@ -93,6 +93,8 @@ const act = {
   delday: b => { undoable(`Usunięto „${dayOf(b.dataset.id).name}”.`, () => { S.plan.days = S.plan.days.filter(d => d.id !== b.dataset.id); }); go('plan'); return true; },
   clear: () => { undoable('Wyczyszczono plan. Historia została.', () => { S.plan = emptyState().plan; }); return true; },
   addset: b => { const { e } = find(b.dataset.id), l = e.sets.at(-1); e.sets.push({ id: uid(), r: l.r, w: l.w }); },
+  // Usuwa ostatnią serię tylko z trwającego treningu, plan zostaje bez zmian.
+  dropset: b => { const { e } = find(b.dataset.id); if (e.sets.length > 1) undoable(`Usunięto serię ${e.sets.length}: ${e.name}.`, () => e.sets.pop()); return true; },
   delset: b => { const { e, j } = find(b.dataset.id); e.sets.splice(j, 1); },
   delex: b => { const { list, e, i } = find(b.dataset.id); undoable(`Usunięto „${e.name}”.`, () => list.splice(i, 1)); return true; },
   up: b => move(b.dataset.id, -1),
