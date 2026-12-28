@@ -31,6 +31,7 @@ python3 tools/wersja.py
 - `js/chart.js`: rysowanie wykresu
 - `js/cloud.js`: konta i synchronizacja z Firebase
 - `firestore.rules`: reguły dostępu do bazy
+- `js/rest.js`: odliczanie przerwy między seriami
 - `js/pwa.js`, `sw.js`: instalacja na telefonie, praca bez internetu i aktualizacje
 - `js/exercises.js`: lista ćwiczeń
 

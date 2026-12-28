@@ -1,6 +1,6 @@
 // Trzyma pliki apki w telefonie, żeby otwierała się bez internetu.
 // VERSION i FILES uzupełnia tools/wersja.py. Uruchom go po każdej zmianie plików.
-const VERSION = '7d508813106d';
+const VERSION = '7f3a5421c939';
 const FILES = [
   './',
   'manifest.webmanifest',
@@ -13,6 +13,7 @@ const FILES = [
   'js/firebase-config.js',
   'js/progress.js',
   'js/pwa.js',
+  'js/rest.js',
   'js/store.js',
   'js/util.js',
   'js/views.js',

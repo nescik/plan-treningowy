@@ -34,13 +34,16 @@ export async function changePassword(old, next) {
    - różni się tylko telefon: wysyłamy zmianę,
    - różni się tylko chmura: pobieramy zmianę,
    - różnią się oba: wygrywa ten telefon. */
-const FIELDS = ['plans', 'planId', 'active', 'chart'];
+const FIELDS = ['plans', 'planId', 'active', 'chart', 'rest'];
 const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, sorted(v[k])])) : v ?? null;
 const text = v => JSON.stringify(sorted(v));
 
+// Pole dodane w nowszej wersji apki może nie mieć jeszcze zapamiętanego stanu.
+const was = (base, f) => base[f] ?? 'null';
+
 export const blankBase = S => ({ log: [], ...Object.fromEntries(FIELDS.map(f => [f, text(S[f])])) });
-export const isDirty = (S, base) => !base || FIELDS.some(f => text(S[f]) !== base[f]) ||
+export const isDirty = (S, base) => !base || FIELDS.some(f => text(S[f]) !== was(base, f)) ||
   S.log.length !== base.log.length || S.log.some(t => !base.log.includes(t.id));
 
 const mainDoc = uid => fb.doc(db, 'users', uid);
@@ -66,7 +69,7 @@ export function merge(S, base, cloud) {
   let changed = false;
   for (const f of FIELDS) {
     const remote = text(cloud.main[f]);
-    if (text(S[f]) === base[f] && remote !== base[f]) { S[f] = cloud.main[f] ?? null; changed = true; }
+    if (text(S[f]) === was(base, f) && remote !== was(base, f)) { S[f] = cloud.main[f] ?? null; changed = true; }
     base[f] = remote;
   }
   const here = new Set(S.log.map(t => t.id)), there = new Set(cloud.log.map(t => t.id)), before = new Set(base.log);
@@ -80,7 +83,7 @@ export function merge(S, base, cloud) {
 // Wysyła różnice i po udanym zapisie aktualizuje `base`.
 export async function push(uid, S, base) {
   const now = Object.fromEntries(FIELDS.map(f => [f, text(S[f])]));
-  const fields = FIELDS.filter(f => now[f] !== base[f]);
+  const fields = FIELDS.filter(f => now[f] !== was(base, f));
   if (fields.length) {
     await fb.updateDoc(mainDoc(uid), Object.fromEntries(fields.map(f => [f, JSON.parse(now[f])])));
     for (const f of fields) base[f] = now[f];

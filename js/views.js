@@ -1,5 +1,6 @@
 // Widoki: każda funkcja dostaje dane i zwraca HTML ekranu.
 import { exercises, series } from './progress.js';
+import { OPTIONS, DEFAULT, clock } from './rest.js';
 import { currentPlan, planOf } from './store.js';
 import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural } from './util.js';
 
@@ -98,7 +99,8 @@ export const progress = a => {
 
 export function workout(S) {
   const a = S.active;
-  return head(a.dayName, 'start') + `<div class="prog" id="prog">${progress(a)}</div>` +
+  return head(a.dayName, 'start') + `<div class="prog" id="prog">${progress(a)}</div>
+    <div class="rest-set"><label for="rest-len">Przerwa po serii</label><select id="rest-len">${OPTIONS.map(s => `<option value="${s}" ${s === (S.rest ?? DEFAULT) ? 'selected' : ''}>${s ? clock(s) : 'Wyłączona'}</option>`).join('')}</select></div>` +
     a.ex.map(e => {
       const p = previous(S, e.name, a.dayId);
       return `<section class="card"><h3>${esc(e.name)}</h3>${cap('Ostatnio')}${e.sets.map((s, j) =>

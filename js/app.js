@@ -2,6 +2,7 @@
 import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
 import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
+import { startRest, stopRest, initRest, paint as paintRest, DEFAULT as REST } from './rest.js';
 import { startPwa, installed, canInstall, install } from './pwa.js';
 import * as cloud from './cloud.js';
 import { series } from './progress.js';
@@ -35,6 +36,7 @@ function draw() {
   $('app').innerHTML = html;
   if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
   if (focus) $(focus)?.focus({ preventScroll: true });
+  paintRest();
 }
 function keep() { if (!saveCopy({ user, S, base })) toast('Nie udało się zapisać danych w telefonie.', false); }
 function store() { keep(); later(); }
@@ -174,7 +176,7 @@ function finish() {
   // Zrobione ciężary i powtórzenia stają się wartościami na następny raz.
   const planSets = new Map((dayOf(a.dayId)?.ex || []).flatMap(e => e.sets.map(s => [s.id, s])));
   for (const s of a.ex.flatMap(e => e.sets)) { const p = planSets.get(s.planId); if (p && s.d) { p.r = s.r; p.w = s.w; } }
-  S.active = null;
+  S.active = null; stopRest();
   month = new Date(new Date(start).getFullYear(), new Date(start).getMonth(), 1);
   store(); go('data-' + dateKey(start));
 }
@@ -185,6 +187,9 @@ const act = {
   begin: b => { if (!S.active) begin(b.dataset.id); return true; },
   tick: b => {
     const { s } = find(b.dataset.id); s.d = !s.d;
+    if (!s.d) stopRest(s.id);
+    else if (S.active.ex.some(e => e.sets.some(x => !x.d))) startRest(S.rest ?? REST, s.id);
+    else stopRest(); // to była ostatnia seria treningu
     b.setAttribute('aria-pressed', s.d); $('prog').innerHTML = view.progress(S.active); store(); return true;
   },
   finish: () => {
@@ -194,7 +199,7 @@ const act = {
     else finish();
     return true;
   },
-  abandon: () => { ask('Porzucić trening?', 'Odhaczone serie nie zapiszą się w historii.', 'Porzuć trening', () => { undoable('Trening porzucony.', () => { S.active = null; }); go('start'); }); return true; },
+  abandon: () => { ask('Porzucić trening?', 'Odhaczone serie nie zapiszą się w historii.', 'Porzuć trening', () => { undoable('Trening porzucony.', () => { S.active = null; }); stopRest(); go('start'); }); return true; },
   dellog: b => { undoable('Usunięto trening z historii.', () => { S.log = S.log.filter(t => t.id !== b.dataset.id); }); return true; },
   addday: () => { const D = currentPlan(S).days, d = newDay('Dzień ' + (D.length + 1)); D.push(d); store(); location.hash = 'edycja-' + d.id; return true; },
   delday: b => { undoable(`Usunięto „${dayOf(b.dataset.id).name}”.`, () => { const p = planOf(S, b.dataset.id); p.days = p.days.filter(d => d.id !== b.dataset.id); }); go('plan'); return true; },
@@ -216,7 +221,7 @@ const act = {
   install: () => { install(); return true; },
   move: () => { addLegacy(); commit(); toast('Dane dodane do konta.', false); return true; },
   logout: () => {
-    const out = async () => { const id = user.uid; closeCopy(id, needCode || !cloud.isDirty(S, base)); await cloud.signOut(); go('logowanie'); };
+    const out = async () => { const id = user.uid; stopRest(); closeCopy(id, needCode || !cloud.isDirty(S, base)); await cloud.signOut(); go('logowanie'); };
     if (needCode) { out(); return true; }
     syncNow(false).then(() => cloud.isDirty(S, base)
       ? ask('Wylogować?', 'Część zmian nie trafiła jeszcze do chmury. Zostaną w tym telefonie i wyślą się po ponownym zalogowaniu.', 'Wyloguj', out) : out());
@@ -246,6 +251,7 @@ document.addEventListener('input', ev => {
 // Po wyjściu z pola: puste nazwy dostają domyślną, błędne liczby wracają do poprzednich.
 document.addEventListener('change', ev => {
   const t = ev.target, f = t.dataset.f;
+  if (t.id === 'rest-len') { S.rest = +t.value; if (!S.rest) stopRest(); store(); return; }
   if (t.id === 'chart-ex') { S.chart = t.value; commit(); return; }
   if (f === 'plan' && !t.value.trim()) currentPlan(S).name = t.value = 'Mój plan';
   else if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
@@ -303,4 +309,5 @@ document.addEventListener('submit', ev => {
 
 addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
 draw();
+initRest(() => route()[0] === 'trening' && !!S?.active);
 startPwa(() => { if (route()[0] === 'konto') draw(); });
