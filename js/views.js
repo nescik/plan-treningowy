@@ -7,6 +7,7 @@ const PATHS = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 13l5 5 9-11"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', chart: '<path d="M4 4v16h16M8 15l4-5 3 3 5-7"/>',
+  user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
@@ -20,8 +21,8 @@ const field = (f, id, v, label) =>
   `<input id="${f}-${esc(id)}" data-f="${f}" data-id="${esc(id)}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" maxlength="6" autocomplete="off" value="${kg(v)}" aria-label="${label}">`;
 const cap = first => `<div class="row cap"><span>${first}</span><span>kg</span><span>powt.</span><span></span></div>`;
 
-// Dolny pasek zakładek, widoczny tylko na dwóch głównych ekranach.
-const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', 'cal', 'Trening'], ['progres', 'chart', 'Progres']].map(([h, i, t]) =>
+// Dolny pasek zakładek, widoczny tylko na głównych ekranach.
+const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', 'cal', 'Trening'], ['progres', 'chart', 'Progres'], ['konto', 'user', 'Konto']].map(([h, i, t]) =>
   `<a href="#${h}" ${on === h ? 'aria-current="page"' : ''}>${svg(i)}${t}</a>`).join('')}</div></nav>`;
 
 function calendar(S, month) {
@@ -59,20 +60,19 @@ export function home(S, month) {
 // Ćwiczenie pokazywane na wykresie: wybrane przez użytkownika albo ostatnio robione.
 export function chosen(S) {
   const list = exercises(S.log);
-  return list.find(x => x.key === S.chart) || list.find(x => x.real.length) || list[0];
+  return list.find(x => x.key === S.chart) || list[0];
 }
 const longDate = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
 
 export function progressTab(S) {
   const title = '<h1 class="title" tabindex="-1">Progres</h1>', x = chosen(S);
   if (!x) return title + '<p class="mute">Zakończ pierwszy trening, a tutaj pojawi się wykres Twoich ciężarów.</p>' + tabs('progres');
-  const { points: p, demo, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
+  const { points: p, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
   const change = p.length < 2 ? 'Wykres pokaże zmianę po drugim treningu z tym ćwiczeniem.'
     : (diff ? `${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${unit}` : 'Bez zmian') + ' od ' + longDate(p[0].t);
   return title + `<label for="chart-ex" style="margin-top:0">Ćwiczenie</label><select id="chart-ex">${exercises(S.log).map(e => `<option value="${esc(e.key)}" ${e.key === x.key ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
     <section class="card"><p class="mute">${weighted ? 'Najcięższa seria' : 'Najwięcej powtórzeń w serii'}, ostatni trening</p><p class="big">${fmt(last.v)} ${unit}</p><p>${change}</p>
-    <div id="chart" role="slider" tabindex="0" aria-label="Wykres postępu: ${esc(x.name)}"></div>
-    ${demo ? '<p class="mute">To dane przykładowe. Znikną z wykresu, gdy zapiszesz własny trening z tym ćwiczeniem.</p>' : ''}</section>
+    <div id="chart" role="slider" tabindex="0" aria-label="Wykres postępu: ${esc(x.name)}"></div></section>
     <div class="sect"><h2>Wyniki po kolei</h2></div><ul class="ex-list card" style="margin-top:0">${p.toReversed().map(q => `<li class="line"><a href="#data-${dateKey(q.t)}">${longDate(q.t)}</a><b>${q.text}</b></li>`).join('')}</ul>` + tabs('progres');
 }
 
@@ -86,7 +86,7 @@ export function day(S, d) {
 
 // Ostatni wynik ćwiczenia: najpierw z tego samego dnia planu, potem z dowolnego.
 function previous(S, name, dayId) {
-  const has = t => !t.demo && t.ex.find(e => norm(e.name) === norm(name));
+  const has = t => t.ex.find(e => norm(e.name) === norm(name));
   const t = S.log.findLast(t => t.dayId === dayId && has(t)) || S.log.findLast(has);
   return t ? has(t).sets : [];
 }
@@ -115,7 +115,7 @@ export function date(S, key) {
   return head(title, 'start') + (list.length ? list.map(t => {
     const min = Math.round((t.end - t.start) / 6e4);
     return `<section class="card"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
-      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}${t.demo ? ', przykład' : ''}</p>
+      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}</p>
       <ul class="ex-list">${t.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul></section>`;
   }).join('') : '<p class="mute">Tego dnia nie ma zapisanego treningu.</p>') + `<div class="btns"><a class="sec" href="#start">Wróć do kalendarza</a></div>`;
 }
@@ -134,7 +134,7 @@ export function plan(S) {
     <h2 style="margin-top:24px">Dni treningowe</h2>` +
     D.map(d => `<a class="item" href="#edycja-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}</span></span>${svg('next')}</a>`).join('') +
     `<div class="btns"><button class="sec" id="add-day" data-a="addday" ${D.length > 6 ? 'disabled' : ''}>${D.length > 6 ? 'Masz już 7 dni' : 'Dodaj dzień'}</button>
-    ${S.plans.length > 1 ? '<button class="txt danger" id="del-plan" data-a="delplan">Usuń ten plan</button>' : ''}</div><p class="mute" style="margin-top:16px">Plany i historia zapisują się na razie tylko w tej przeglądarce.</p>`;
+    ${S.plans.length > 1 ? '<button class="txt danger" id="del-plan" data-a="delplan">Usuń ten plan</button>' : ''}</div>`;
 }
 
 export function edit(S, d) {
@@ -144,4 +144,28 @@ export function edit(S, d) {
       <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button>${icon('up', e.id, 'Przesuń wyżej', 'up', !i)}${icon('down', e.id, 'Przesuń niżej', 'down', i === d.ex.length - 1)}${icon('delex', e.id, 'Usuń ćwiczenie', 'bin')}</div></section>`).join('') +
     `<div id="adder"><label for="add-name">Dodaj ćwiczenie</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">Dodaj</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>
     <div class="btns"><a class="sec" href="#plan">Gotowe</a>${planOf(S, d.id).days.length > 1 ? `<button class="txt danger" id="del-day" data-a="delday" data-id="${esc(d.id)}">Usuń ten dzień</button>` : ''}</div>`;
+}
+
+const input = (id, label, type, auto, hint = '') =>
+  `<label for="${id}">${label}</label><input id="${id}" type="${type}" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60" required>${hint && `<p class="mute hint">${hint}</p>`}`;
+const error = '<p class="danger" id="form-err" role="alert"></p>';
+const codeInput = input('f-code', 'Kod zaproszenia', 'text', 'off', 'Dostaniesz go od osoby, która udostępniła Ci apkę.');
+
+// mode: 'login' logowanie, 'nowe' zakładanie konta, 'kod' dokończenie zakładania
+export function gate(mode, moves) {
+  const title = '<h1 class="title" tabindex="-1">';
+  if (mode === 'kod') return `${title}Dokończ zakładanie konta</h1><form id="code-form">${codeInput}${error}<div class="btns"><button class="pri">Dalej</button><button type="button" class="sec" data-a="logout">Wyloguj</button></div></form>`;
+  const isNew = mode === 'nowe';
+  return `${title}${isNew ? 'Załóż konto' : 'Zaloguj się'}</h1>${isNew && moves ? '<p class="mute">Plany i historia z tego telefonu przejdą na nowe konto.</p>' : ''}
+    <form id="${isNew ? 'new-form' : 'login-form'}">${input('f-login', 'Login', 'text', 'username', isNew ? 'Od 3 do 20 znaków: litery bez polskich znaków, cyfry, kropka, - lub _.' : '')}
+    ${input('f-pass', 'Hasło', 'password', isNew ? 'new-password' : 'current-password', isNew ? 'Co najmniej 6 znaków. Zapisz je w telefonie, bo nie da się go odzyskać e-mailem.' : '')}
+    ${isNew ? codeInput : ''}${error}<div class="btns"><button class="pri" id="f-go">${isNew ? 'Załóż konto' : 'Zaloguj się'}</button><a class="sec" href="#${isNew ? 'logowanie' : 'nowe'}">${isNew ? 'Mam już konto' : 'Załóż konto'}</a></div></form>`;
+}
+
+export const SYNC = { ok: 'Wszystko zapisane w chmurze.', busy: 'Zapisuję w chmurze…', wait: 'Zmiany są zapisane w telefonie. Wyślą się do chmury, gdy będzie internet.', error: 'Nie udało się zapisać w chmurze. Dane są bezpieczne w telefonie.' };
+export function account(user, sync, moves) {
+  return `<h1 class="title" tabindex="-1">Konto</h1><section class="card"><p class="mute">Zalogowano jako</p><h2 style="overflow-wrap:anywhere">${esc(user.login)}</h2><p class="mute" id="sync" role="status" style="margin-top:8px">${SYNC[sync]}</p></section>
+    ${moves ? '<section class="card"><h3>Dane sprzed założenia konta</h3><p class="mute">Na tym telefonie są jeszcze plany i treningi zapisane bez konta.</p><div class="btns" style="margin-top:14px"><button class="sec" id="move" data-a="move">Dodaj je do mojego konta</button></div></section>' : ''}
+    <details class="card"><summary>Zmień hasło</summary><form id="pass-form"><input type="text" autocomplete="username" value="${esc(user.login)}" hidden>${input('f-old', 'Obecne hasło', 'password', 'current-password')}${input('f-next', 'Nowe hasło', 'password', 'new-password', 'Co najmniej 6 znaków.')}${error}<div class="btns"><button class="pri">Zmień hasło</button></div></form></details>
+    <div class="btns"><button class="sec" id="logout" data-a="logout">Wyloguj</button></div>` + tabs('konto');
 }

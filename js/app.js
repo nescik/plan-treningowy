@@ -1,13 +1,15 @@
 // Start aplikacji: przełączanie ekranów i reakcje na dotknięcia oraz wpisywanie.
 import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
-import { load, save, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
+import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
-import { withDemo } from './demo.js';
+import * as cloud from './cloud.js';
 import { series } from './progress.js';
 import { drawChart } from './chart.js';
 import * as view from './views.js';
 
-let S = withDemo(load()), back = null, option = -1;
+// user: zalogowana osoba; S: jej dane; base: ostatni znany stan chmury
+let { user = null, S = null, base = null } = loadCopy() || {};
+let ready = !!user, needCode = false, busy = false, sync = 'ok', back = null, option = -1;
 const now = new Date();
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -16,9 +18,12 @@ const go = h => location.replace('#' + h);
 const dayOf = id => planOf(S, id)?.days.find(d => d.id === id);
 
 function draw() {
-  const [name, id] = route(), focus = document.activeElement?.id, d = dayOf(id);
+  const [name, id] = route(), focus = document.activeElement?.id, d = S && dayOf(id);
   let html;
-  if (name === 'trening' && S.active) html = view.workout(S);
+  if (!ready) html = '<p class="mute" style="padding:40vh 0;text-align:center">Wczytuję…</p>';
+  else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
+  else if (name === 'konto') html = view.account(user, sync, !!legacy());
+  else if (name === 'trening' && S.active) html = view.workout(S);
   else if (name === 'dzien' && d) html = view.day(S, d);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
   else if (name === 'plany') html = view.plans(S);
@@ -30,7 +35,8 @@ function draw() {
   if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
-function store() { if (!save(S)) toast('Nie udało się zapisać danych w przeglądarce.', false); }
+function keep() { if (!saveCopy({ user, S, base })) toast('Nie udało się zapisać danych w telefonie.', false); }
+function store() { keep(); later(); }
 function commit() { store(); draw(); }
 function toast(msg, undo) { $('toast-t').textContent = msg; $('undo').hidden = !undo; $('toast').hidden = false; }
 function hideToast() { back = null; $('toast').hidden = true; }
@@ -64,6 +70,100 @@ function begin(id) {
   };
   store(); go('trening');
 }
+// Synchronizacja z chmurą: po zmianach, po powrocie do apki i po odzyskaniu internetu.
+let timer = 0, running = null;
+function status(s) { sync = s; if ($('sync')) $('sync').textContent = view.SYNC[s]; }
+function later() { status('busy'); clearTimeout(timer); timer = setTimeout(() => syncNow(false), 1500); }
+function syncNow(pull = true) {
+  if (running) return running.then(() => syncNow(pull));
+  clearTimeout(timer);
+  running = run(pull).finally(() => { running = null; });
+  return running;
+}
+async function run(pull) {
+  if (!user || !S || needCode) return;
+  const uid = user.uid, same = () => user?.uid === uid;
+  try {
+    if (pull) {
+      const all = await cloud.fetchAll(uid);
+      if (!same()) return;
+      if (!all) { needCode = true; draw(); return; }
+      if (cloud.merge(S, base, all)) { hideToast(); draw(); }
+      keep();
+    }
+    if (cloud.isDirty(S, base)) { status('busy'); await cloud.push(uid, S, base); if (!same()) return; keep(); }
+    if (cloud.isDirty(S, base)) later(); else status('ok');
+  } catch (e) {
+    console.warn('Synchronizacja:', e.code || e.message);
+    if (same()) status(navigator.onLine && e.code === 'permission-denied' ? 'error' : 'wait');
+  }
+}
+addEventListener('online', () => syncNow());
+document.addEventListener('visibilitychange', () => { if (user) syncNow(document.visibilityState === 'visible'); });
+
+// Dołącza dane sprzed kont do zalogowanego użytkownika.
+function addLegacy() {
+  const old = legacy(); if (!old) return;
+  const has = (list, x) => list.some(y => y.id === x.id);
+  S.plans.push(...old.plans.filter(p => !has(S.plans, p)));
+  S.log = [...S.log, ...old.log.filter(t => !has(S.log, t))].sort((a, b) => a.start - b.start);
+  S.active ||= old.active;
+  legacyDone();
+}
+async function register(code) {
+  const start = legacy() || sample();
+  const b = await cloud.create(start, code);
+  legacyDone(); S = start; base = b; needCode = false; ready = true;
+  store(); go('start'); draw();
+}
+cloud.onUser(async u => {
+  if (busy) return; // zakładanie konta samo ustawi dane
+  if (!u) { user = S = base = null; needCode = false; ready = true; closeCopy(); draw(); return; }
+  if (user?.uid !== u.uid) {
+    const c = loadCopy(u.uid);
+    user = u; ready = false; S = null;
+    if (c) ({ S, base } = c);
+    else {
+      draw();
+      try {
+        const all = await cloud.fetchAll(u.uid);
+        if (user?.uid !== u.uid) return;
+        S = blank(); base = cloud.blankBase(S);
+        if (all) { cloud.merge(S, base, all); keep(); } else needCode = true;
+      } catch { user = null; ready = true; await cloud.signOut(); draw(); formError('Nie udało się pobrać danych. Sprawdź internet i spróbuj ponownie.'); return; }
+    }
+    ready = true; if (/^(nowe|logowanie)?$/.test(route()[0])) go('start'); draw();
+  }
+  syncNow();
+});
+function formError(msg) { if ($('form-err')) $('form-err').textContent = msg; }
+// Formularze kont: blokuje przycisk na czas wysyłania i pokazuje błąd pod polami.
+async function submit(form, fn) {
+  const b = form.querySelector('.pri'); if (b.disabled) return;
+  b.disabled = true; formError('');
+  try { await fn(); } catch (e) { formError(e.text || cloud.message(e)); } finally { b.disabled = false; }
+}
+const val = id => $(id).value;
+const loginOf = () => cloud.cleanLogin(val('f-login')) || (() => { throw { text: 'Login musi mieć od 3 do 20 znaków: litery bez polskich znaków, cyfry, kropka, - lub _.' }; })();
+const forms = {
+  'login-form': () => cloud.signIn(loginOf(), val('f-pass')),
+  'new-form': async () => {
+    const login = loginOf(), code = val('f-code').trim();
+    busy = true;
+    try {
+      const { user: u } = await cloud.signUp(login, val('f-pass'));
+      try { user = { uid: u.uid, login }; await register(code); }
+      catch (e) { user = null; await cloud.removeUser().catch(() => cloud.signOut()); throw e; }
+    } finally { busy = false; }
+  },
+  'code-form': () => register(val('f-code').trim()),
+  'pass-form': async () => {
+    try { await cloud.changePassword(val('f-old'), val('f-next')); }
+    catch (e) { throw e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' ? { text: 'Obecne hasło jest złe.' } : e; }
+    draw(); toast('Hasło zmienione.', false);
+  }
+};
+
 function finish() {
   const a = S.active, start = a.start;
   S.log.push({
@@ -112,6 +212,14 @@ const act = {
   up: b => move(b.dataset.id, -1),
   down: b => move(b.dataset.id, 1),
   pick: b => { add(b.dataset.v); return true; },
+  move: () => { addLegacy(); commit(); toast('Dane dodane do konta.', false); return true; },
+  logout: () => {
+    const out = async () => { const id = user.uid; closeCopy(id, needCode || !cloud.isDirty(S, base)); await cloud.signOut(); go('logowanie'); };
+    if (needCode) { out(); return true; }
+    syncNow(false).then(() => cloud.isDirty(S, base)
+      ? ask('Wylogować?', 'Część zmian nie trafiła jeszcze do chmury. Zostaną w tym telefonie i wyślą się po ponownym zalogowaniu.', 'Wyloguj', out) : out());
+    return true;
+  },
   undo: () => { if (back) S = JSON.parse(back); }
 };
 document.addEventListener('click', ev => {
@@ -182,8 +290,9 @@ document.addEventListener('keydown', ev => {
   ev.target.setAttribute('aria-activedescendant', b[option].id);
 });
 document.addEventListener('submit', ev => {
-  if (ev.target.id !== 'add-form') return;
   ev.preventDefault();
+  if (forms[ev.target.id]) { submit(ev.target, forms[ev.target.id]); return; }
+  if (ev.target.id !== 'add-form') return;
   const v = $('add-name').value, on = $('opts').querySelector('.on');
   if (on) return add(on.dataset.v);
   if (!v.trim()) { $('add-name').focus(); options(); return; }
@@ -191,5 +300,4 @@ document.addEventListener('submit', ev => {
 });
 
 addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
-save(S);
 draw();

@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Każdy użytkownik ma dostęp tylko do swojego dokumentu i swojej historii.
+    match /users/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+
+      allow get: if owner();
+      // Prawdziwy kod wpisz tylko w panelu Firebase, nigdy w tym pliku: repozytorium jest publiczne.
+      allow create: if owner() && request.resource.data.code == 'TU-WPISZ-KOD';
+      allow update: if owner() && request.resource.data.code == resource.data.code;
+
+      match /log/{id} {
+        allow read, write: if owner() && exists(/databases/$(database)/documents/users/$(uid));
+      }
+    }
+  }
+}

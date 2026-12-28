@@ -1,4 +1,4 @@
-// Jedyne miejsce, które wie, gdzie są dane. Zmiana na bazę w chmurze dotyczy tego pliku.
+// Kształt danych i ich kopia w telefonie. Wymianą z chmurą zajmuje się cloud.js.
 import { uid } from './util.js';
 
 const KEY = 'plan-treningowy-v2', OLD = 'plan-treningowy-v1';
@@ -14,7 +14,8 @@ export const planOf = (s, dayId) => s.plans.find(p => p.days.some(d => d.id === 
 
 // plans: ułożone plany; planId: wybrany plan; active: trwający trening; log: zakończone treningi
 const wrap = days => { const p = newPlan('Mój plan', days); return { plans: [p], planId: p.id, active: null, log: [] }; };
-const sample = () => wrap([
+export const blank = () => wrap([]);
+export const sample = () => wrap([
   newDay('Dzień 1: nogi', [
     newExercise('Przysiad ze sztangą', [[10, 50], [8, 60], [6, 70]]),
     newExercise('Martwy ciąg rumuński', [[10, 50], [10, 55], [8, 60]]),
@@ -29,7 +30,15 @@ const sample = () => wrap([
 const okDays = d => Array.isArray(d) && d.every(x => Array.isArray(x.ex) && x.ex.every(e => Array.isArray(e.sets)));
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 
-export function load() {
+// Dane zapisane, zanim apka miała konta. Przykładowe treningi (demo) są pomijane.
+export function legacy() {
+  const s = readLegacy();
+  return s && { plans: s.plans, planId: s.planId, chart: s.chart, active: s.active || null, log: s.log.filter(t => !t.demo) };
+}
+export function legacyDone() { // zostaje kopia na wszelki wypadek
+  for (const k of [KEY, OLD]) { const v = localStorage.getItem(k); if (v) { localStorage.setItem(k + '-kopia', v); localStorage.removeItem(k); } }
+}
+function readLegacy() {
   const s = read(KEY);
   if (s && !s.plans && okDays(s.plan?.days)) { // wersja z jednym planem
     const { plan, ...rest } = s, p = newPlan('Mój plan', plan.days);
@@ -39,8 +48,16 @@ export function load() {
   const old = read(OLD); // plan z pierwszego demo
   if (old && okDays(old.days) && old.days.length)
     return wrap(old.days.map(d => ({ id: d.id, name: d.name, ex: d.ex.map(e => ({ id: e.id, name: e.name, sets: e.sets.map(({ id, r, w }) => ({ id, r, w })) })) })));
-  return sample();
+  return null;
 }
-export function save(state) {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; }
+
+// Kopia danych konta w telefonie: { user, S, base }. Dzięki niej apka działa bez zasięgu.
+const USER = 'plan-treningowy-konto', copyKey = uid => 'plan-treningowy-v3-' + uid;
+export function loadCopy(uid) {
+  const c = read(copyKey(uid || read(USER)));
+  return c && c.S && Array.isArray(c.S.plans) && Array.isArray(c.S.log) ? c : null;
 }
+export function saveCopy(copy) {
+  try { localStorage.setItem(copyKey(copy.user.uid), JSON.stringify(copy)); localStorage.setItem(USER, JSON.stringify(copy.user.uid)); return true; } catch { return false; }
+}
+export function closeCopy(uid, remove) { localStorage.removeItem(USER); if (remove) localStorage.removeItem(copyKey(uid)); }
