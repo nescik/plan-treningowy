@@ -34,7 +34,7 @@ function calendar(S, month) {
     <h1 tabindex="-1">${month.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h1>
     <button class="icon" id="m-next" data-a="month" data-v="1" aria-label="Następny miesiąc" ${last ? 'disabled' : ''}>${svg('next')}</button></div>
     <div class="cal">${cells}</div>
-    <p class="mute" style="text-align:center;margin-top:8px">${n ? plural(n, 'dzień treningowy', 'dni treningowe', 'dni treningowych') + ' w tym miesiącu' : 'Brak treningów w tym miesiącu'}</p></section>`;
+    <p class="mute" style="text-align:center;margin-top:8px">${n ? plural(n, 'dzień treningowy', 'dni treningowe', 'dni treningowych') + ' w tym miesiącu. Dotknij zaznaczonego dnia, żeby zobaczyć trening.' : 'Brak treningów w tym miesiącu'}</p></section>`;
 }
 
 export function home(S, month) {
@@ -58,7 +58,7 @@ export function day(S, d) {
 
 // Ostatni wynik ćwiczenia: najpierw z tego samego dnia planu, potem z dowolnego.
 function previous(S, name, dayId) {
-  const has = t => t.ex.find(e => norm(e.name) === norm(name));
+  const has = t => !t.demo && t.ex.find(e => norm(e.name) === norm(name));
   const t = S.log.findLast(t => t.dayId === dayId && has(t)) || S.log.findLast(has);
   return t ? has(t).sets : [];
 }
@@ -87,7 +87,7 @@ export function date(S, key) {
   return head(title, 'start') + (list.length ? list.map(t => {
     const min = Math.round((t.end - t.start) / 6e4);
     return `<section class="card"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
-      <p class="mute">${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}</p>
+      <p class="mute">${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}${t.demo ? ', przykład' : ''}</p>
       <ul class="ex-list">${t.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul></section>`;
   }).join('') : '<p class="mute">Tego dnia nie ma zapisanego treningu.</p>') + `<div class="btns"><a class="sec" href="#start">Wróć do kalendarza</a></div>`;
 }

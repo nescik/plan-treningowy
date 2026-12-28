@@ -2,9 +2,10 @@
 import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
 import { load, save, newDay, newExercise, emptyState } from './store.js';
 import { LIB } from './exercises.js';
+import { withDemo } from './demo.js';
 import * as view from './views.js';
 
-let S = load(), back = null, option = -1;
+let S = withDemo(load()), back = null, option = -1;
 const now = new Date();
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -176,4 +177,5 @@ document.addEventListener('submit', ev => {
 });
 
 addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
+save(S);
 draw();
