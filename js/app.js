@@ -1,6 +1,6 @@
 // Start aplikacji: przełączanie ekranów i reakcje na dotknięcia oraz wpisywanie.
 import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
-import { load, save, newDay, newExercise, emptyState } from './store.js';
+import { load, save, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
 import { withDemo } from './demo.js';
 import { series } from './progress.js';
@@ -13,7 +13,7 @@ let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
 const route = () => { const h = location.hash.slice(1), i = h.indexOf('-'); return i < 0 ? [h, ''] : [h.slice(0, i), h.slice(i + 1)]; };
 const go = h => location.replace('#' + h);
-const dayOf = id => S.plan.days.find(d => d.id === id);
+const dayOf = id => planOf(S, id)?.days.find(d => d.id === id);
 
 function draw() {
   const [name, id] = route(), focus = document.activeElement?.id, d = dayOf(id);
@@ -21,6 +21,7 @@ function draw() {
   if (name === 'trening' && S.active) html = view.workout(S);
   else if (name === 'dzien' && d) html = view.day(S, d);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
+  else if (name === 'plany') html = view.plans(S);
   else if (name === 'plan') html = view.plan(S);
   else if (name === 'edycja' && d) html = view.edit(S, d);
   else if (name === 'progres') html = view.progressTab(S);
@@ -58,7 +59,7 @@ const move = (id, k) => { const { list, e, i } = find(id); list.splice(i, 1); li
 function begin(id) {
   const d = dayOf(id);
   S.active = {
-    dayId: d.id, dayName: d.name, start: Date.now(),
+    dayId: d.id, dayName: d.name, planName: planOf(S, id).name, start: Date.now(),
     ex: d.ex.map(e => ({ id: uid(), planId: e.id, name: e.name, sets: e.sets.map(s => ({ id: uid(), planId: s.id, r: s.r, w: s.w, d: false })) }))
   };
   store(); go('trening');
@@ -66,7 +67,7 @@ function begin(id) {
 function finish() {
   const a = S.active, start = a.start;
   S.log.push({
-    id: uid(), dayId: a.dayId, dayName: a.dayName, start, end: Date.now(),
+    id: uid(), dayId: a.dayId, dayName: a.dayName, planName: a.planName, start, end: Date.now(),
     ex: a.ex.map(e => ({ name: e.name, sets: e.sets.map((s, n) => ({ ...s, n })).filter(s => s.d).map(({ r, w, n }) => ({ r, w, n })) })).filter(e => e.sets.length)
   });
   // Zrobione ciężary i powtórzenia stają się wartościami na następny raz.
@@ -94,9 +95,15 @@ const act = {
   },
   abandon: () => { ask('Porzucić trening?', 'Odhaczone serie nie zapiszą się w historii.', 'Porzuć trening', () => { undoable('Trening porzucony.', () => { S.active = null; }); go('start'); }); return true; },
   dellog: b => { undoable('Usunięto trening z historii.', () => { S.log = S.log.filter(t => t.id !== b.dataset.id); }); return true; },
-  addday: () => { const d = newDay('Dzień ' + (S.plan.days.length + 1)); S.plan.days.push(d); store(); location.hash = 'edycja-' + d.id; return true; },
-  delday: b => { undoable(`Usunięto „${dayOf(b.dataset.id).name}”.`, () => { S.plan.days = S.plan.days.filter(d => d.id !== b.dataset.id); }); go('plan'); return true; },
-  clear: () => { undoable('Wyczyszczono plan. Historia została.', () => { S.plan = emptyState().plan; }); return true; },
+  addday: () => { const D = currentPlan(S).days, d = newDay('Dzień ' + (D.length + 1)); D.push(d); store(); location.hash = 'edycja-' + d.id; return true; },
+  delday: b => { undoable(`Usunięto „${dayOf(b.dataset.id).name}”.`, () => { const p = planOf(S, b.dataset.id); p.days = p.days.filter(d => d.id !== b.dataset.id); }); go('plan'); return true; },
+  useplan: b => { S.planId = b.dataset.id; store(); go('start'); return true; },
+  newplan: () => { const p = newPlan('Plan ' + (S.plans.length + 1)); S.plans.push(p); S.planId = p.id; store(); location.hash = 'plan'; return true; },
+  delplan: () => {
+    const p = currentPlan(S);
+    undoable(`Usunięto plan „${p.name}”. Historia została.`, () => { S.plans = S.plans.filter(x => x !== p); S.planId = S.plans[0].id; });
+    go('plany'); return true;
+  },
   addset: b => { const { e } = find(b.dataset.id), l = e.sets.at(-1); e.sets.push({ id: uid(), r: l.r, w: l.w }); },
   // Usuwa ostatnią serię tylko z trwającego treningu, plan zostaje bez zmian.
   dropset: b => { const { e } = find(b.dataset.id); if (e.sets.length > 1) undoable(`Usunięto serię ${e.sets.length}: ${e.name}.`, () => e.sets.pop()); return true; },
@@ -120,7 +127,8 @@ document.addEventListener('input', ev => {
   if (t.id === 'add-name') { option = -1; options(); return; }
   if (!f) return;
   hideToast();
-  if (f === 'day') dayOf(t.dataset.id).name = t.value;
+  if (f === 'plan') currentPlan(S).name = t.value;
+  else if (f === 'day') dayOf(t.dataset.id).name = t.value;
   else if (f === 'ex') find(t.dataset.id).e.name = t.value;
   else { const n = parseNum(t.value, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; find(t.dataset.id).s[f] = n; }
   store();
@@ -129,7 +137,8 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, f = t.dataset.f;
   if (t.id === 'chart-ex') { S.chart = t.value; commit(); return; }
-  if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
+  if (f === 'plan' && !t.value.trim()) currentPlan(S).name = t.value = 'Mój plan';
+  else if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
   else if (f === 'ex' && !t.value.trim()) find(t.dataset.id).e.name = t.value = 'Ćwiczenie';
   else if (f === 'r' || f === 'w') { const { s } = find(t.dataset.id); if (s) t.value = String(s[f]).replace('.', ','); }
   else return;

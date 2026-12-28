@@ -1,5 +1,6 @@
 // Widoki: każda funkcja dostaje dane i zwraca HTML ekranu.
 import { exercises, series } from './progress.js';
+import { currentPlan, planOf } from './store.js';
 import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural } from './util.js';
 
 const PATHS = {
@@ -47,8 +48,9 @@ export function home(S, month) {
   const a = S.active;
   return calendar(S, month) +
     (a ? `<a class="item live" id="live" href="#trening" style="margin-top:20px"><span><b>${esc(a.dayName)}</b><span class="mute">Trening w toku, dotknij, żeby wrócić</span></span>${svg('next')}</a>` : '') +
-    `<div class="sect"><h2>Wybierz trening</h2><a class="txt" id="to-plan" href="#plan">Edytuj plan</a></div>` +
-    S.plan.days.map(d => {
+    `<div class="pick"><h2>Wybierz trening</h2><p class="mute">Plan: ${esc(currentPlan(S).name)}</p></div>
+    <div class="two"><a class="sec" id="to-plans" href="#plany">Wybierz plan</a><a class="sec" id="to-plan" href="#plan">Edytuj plan</a></div>` +
+    currentPlan(S).days.map(d => {
       const l = S.log.findLast(t => t.dayId === d.id);
       return `<a class="item" href="#dzien-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}${l ? ', ostatnio ' + ago(l.start) : ''}</span></span>${svg('next')}</a>`;
     }).join('') + tabs('start');
@@ -113,17 +115,26 @@ export function date(S, key) {
   return head(title, 'start') + (list.length ? list.map(t => {
     const min = Math.round((t.end - t.start) / 6e4);
     return `<section class="card"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
-      <p class="mute">${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}${t.demo ? ', przykład' : ''}</p>
+      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}${t.demo ? ', przykład' : ''}</p>
       <ul class="ex-list">${t.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul></section>`;
   }).join('') : '<p class="mute">Tego dnia nie ma zapisanego treningu.</p>') + `<div class="btns"><a class="sec" href="#start">Wróć do kalendarza</a></div>`;
 }
 
+const daysText = n => plural(n, 'dzień', 'dni', 'dni');
+export function plans(S) {
+  const now = currentPlan(S);
+  return head('Wybierz plan', 'start') + S.plans.map(p =>
+    `<button class="item" id="use-${esc(p.id)}" data-a="useplan" data-id="${esc(p.id)}" ${p === now ? 'aria-current="true"' : ''}><span><b>${esc(p.name)}</b><span class="mute">${daysText(p.days.length)}, ${exText(p.days.reduce((n, d) => n + d.ex.length, 0))}</span></span>${p === now ? '<span class="now">Wybrany</span>' + svg('ok') : ''}</button>`).join('') +
+    `<div class="btns"><button class="pri" id="new-plan" data-a="newplan">Nowy plan</button></div><p class="mute" style="margin-top:16px">Kalendarz i progres są wspólne dla wszystkich planów.</p>`;
+}
+
 export function plan(S) {
-  const D = S.plan.days;
-  return head('Edytuj plan', 'start') + `<p class="mute">Wybierz dzień, żeby zmienić jego ćwiczenia.</p>` +
+  const P = currentPlan(S), D = P.days;
+  return head('Edytuj plan', 'start') + `<label for="plan-name" style="margin-top:0">Nazwa planu</label><input id="plan-name" data-f="plan" maxlength="40" autocomplete="off" value="${esc(P.name)}">
+    <h2 style="margin-top:24px">Dni treningowe</h2>` +
     D.map(d => `<a class="item" href="#edycja-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}</span></span>${svg('next')}</a>`).join('') +
     `<div class="btns"><button class="sec" id="add-day" data-a="addday" ${D.length > 6 ? 'disabled' : ''}>${D.length > 6 ? 'Masz już 7 dni' : 'Dodaj dzień'}</button>
-    <button class="txt danger" id="clear" data-a="clear">Zacznij pusty plan</button></div><p class="mute" style="margin-top:16px">Plan i historia zapisują się na razie tylko w tej przeglądarce.</p>`;
+    ${S.plans.length > 1 ? '<button class="txt danger" id="del-plan" data-a="delplan">Usuń ten plan</button>' : ''}</div><p class="mute" style="margin-top:16px">Plany i historia zapisują się na razie tylko w tej przeglądarce.</p>`;
 }
 
 export function edit(S, d) {
@@ -132,5 +143,5 @@ export function edit(S, d) {
       ${cap('')}${e.sets.map((s, j) => `<div class="row"><b>Seria ${j + 1}</b>${field('w', s.id, s.w, 'Ciężar w kg, seria ' + (j + 1))}${field('r', s.id, s.r, 'Powtórzenia, seria ' + (j + 1))}${icon('delset', s.id, 'Usuń serię ' + (j + 1), 'x', e.sets.length < 2)}</div>`).join('')}
       <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button>${icon('up', e.id, 'Przesuń wyżej', 'up', !i)}${icon('down', e.id, 'Przesuń niżej', 'down', i === d.ex.length - 1)}${icon('delex', e.id, 'Usuń ćwiczenie', 'bin')}</div></section>`).join('') +
     `<div id="adder"><label for="add-name">Dodaj ćwiczenie</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">Dodaj</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>
-    <div class="btns"><a class="sec" href="#plan">Gotowe</a>${S.plan.days.length > 1 ? `<button class="txt danger" id="del-day" data-a="delday" data-id="${esc(d.id)}">Usuń ten dzień</button>` : ''}</div>`;
+    <div class="btns"><a class="sec" href="#plan">Gotowe</a>${planOf(S, d.id).days.length > 1 ? `<button class="txt danger" id="del-day" data-a="delday" data-id="${esc(d.id)}">Usuń ten dzień</button>` : ''}</div>`;
 }

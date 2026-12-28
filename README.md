@@ -3,7 +3,7 @@
 Prosta aplikacja do układania planu i zapisywania treningów na siłowni, przeznaczona na telefon.
 
 - kalendarz z zaznaczonymi dniami treningowymi
-- plan podzielony na dni, z osobnym ciężarem i powtórzeniami dla każdej serii
+- kilka planów do wyboru, każdy podzielony na dni, z osobnym ciężarem i powtórzeniami dla każdej serii
 - wykres postępu dla każdego ćwiczenia
 - trening z odhaczaniem serii, zmianą ciężaru i podglądem poprzedniego wyniku
 
