@@ -1,0 +1,177 @@
+// Start aplikacji: przełączanie ekranów i reakcje na dotknięcia oraz wpisywanie.
+import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
+import { load, save, newDay, newExercise, emptyState } from './store.js';
+import { LIB } from './exercises.js';
+import * as view from './views.js';
+
+let S = load(), back = null, option = -1;
+const now = new Date();
+let month = new Date(now.getFullYear(), now.getMonth(), 1);
+
+const route = () => { const h = location.hash.slice(1), i = h.indexOf('-'); return i < 0 ? [h, ''] : [h.slice(0, i), h.slice(i + 1)]; };
+const go = h => location.replace('#' + h);
+const dayOf = id => S.plan.days.find(d => d.id === id);
+
+function draw() {
+  const [name, id] = route(), focus = document.activeElement?.id, d = dayOf(id);
+  let html;
+  if (name === 'trening' && S.active) html = view.workout(S);
+  else if (name === 'dzien' && d) html = view.day(S, d);
+  else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
+  else if (name === 'plan') html = view.plan(S);
+  else if (name === 'edycja' && d) html = view.edit(S, d);
+  else html = view.home(S, month);
+  $('app').innerHTML = html;
+  if (focus) $(focus)?.focus({ preventScroll: true });
+}
+function store() { if (!save(S)) toast('Nie udało się zapisać danych w przeglądarce.', false); }
+function commit() { store(); draw(); }
+function toast(msg, undo) { $('toast-t').textContent = msg; $('undo').hidden = !undo; $('toast').hidden = false; }
+function hideToast() { back = null; $('toast').hidden = true; }
+// Zmiana, którą można cofnąć przyciskiem na dole ekranu.
+function undoable(msg, fn) { const b = JSON.stringify(S); fn(); back = b; toast(msg, true); commit(); }
+
+function ask(title, text, yes, fn) {
+  $('ask-t').textContent = title; $('ask-d').textContent = text; $('ask-yes').textContent = yes;
+  $('ask-yes').onclick = () => { $('ask').close(); fn(); };
+  $('ask').showModal();
+}
+$('ask-no').onclick = () => $('ask').close();
+
+// Ćwiczenia bieżącego ekranu: z trwającego treningu albo z edytowanego dnia.
+const current = () => { const [n, id] = route(); return n === 'trening' ? S.active?.ex || [] : dayOf(id)?.ex || []; };
+function find(id) {
+  const list = current();
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i], j = e.sets.findIndex(s => s.id === id);
+    if (e.id === id || j >= 0) return { list, e, i, j, s: e.sets[j] };
+  }
+  return {};
+}
+const move = (id, k) => { const { list, e, i } = find(id); list.splice(i, 1); list.splice(i + k, 0, e); };
+
+function begin(id) {
+  const d = dayOf(id);
+  S.active = {
+    dayId: d.id, dayName: d.name, start: Date.now(),
+    ex: d.ex.map(e => ({ id: uid(), planId: e.id, name: e.name, sets: e.sets.map(s => ({ id: uid(), planId: s.id, r: s.r, w: s.w, d: false })) }))
+  };
+  store(); go('trening');
+}
+function finish() {
+  const a = S.active, start = a.start;
+  S.log.push({
+    id: uid(), dayId: a.dayId, dayName: a.dayName, start, end: Date.now(),
+    ex: a.ex.map(e => ({ name: e.name, sets: e.sets.map((s, n) => ({ ...s, n })).filter(s => s.d).map(({ r, w, n }) => ({ r, w, n })) })).filter(e => e.sets.length)
+  });
+  // Zrobione ciężary i powtórzenia stają się wartościami na następny raz.
+  const planSets = new Map((dayOf(a.dayId)?.ex || []).flatMap(e => e.sets.map(s => [s.id, s])));
+  for (const s of a.ex.flatMap(e => e.sets)) { const p = planSets.get(s.planId); if (p && s.d) { p.r = s.r; p.w = s.w; } }
+  S.active = null;
+  month = new Date(new Date(start).getFullYear(), new Date(start).getMonth(), 1);
+  store(); go('data-' + dateKey(start));
+}
+
+// Akcje przycisków. Te, które zwracają true, same zapisują i rysują ekran.
+const act = {
+  month: b => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.v, 1); },
+  begin: b => { if (!S.active) begin(b.dataset.id); return true; },
+  tick: b => {
+    const { s } = find(b.dataset.id); s.d = !s.d;
+    b.setAttribute('aria-pressed', s.d); $('prog').innerHTML = view.progress(S.active); store(); return true;
+  },
+  finish: () => {
+    const all = S.active.ex.flatMap(e => e.sets), left = all.filter(s => !s.d).length;
+    if (left === all.length) toast('Odhacz najpierw przynajmniej jedną serię.', false);
+    else if (left) ask('Zakończyć trening?', `Nieodhaczone: ${setsText(left)}. W historii zapiszą się tylko zrobione.`, 'Zakończ trening', finish);
+    else finish();
+    return true;
+  },
+  abandon: () => { ask('Porzucić trening?', 'Odhaczone serie nie zapiszą się w historii.', 'Porzuć trening', () => { undoable('Trening porzucony.', () => { S.active = null; }); go('start'); }); return true; },
+  dellog: b => { undoable('Usunięto trening z historii.', () => { S.log = S.log.filter(t => t.id !== b.dataset.id); }); return true; },
+  addday: () => { const d = newDay('Dzień ' + (S.plan.days.length + 1)); S.plan.days.push(d); store(); location.hash = 'edycja-' + d.id; return true; },
+  delday: b => { undoable(`Usunięto „${dayOf(b.dataset.id).name}”.`, () => { S.plan.days = S.plan.days.filter(d => d.id !== b.dataset.id); }); go('plan'); return true; },
+  clear: () => { undoable('Wyczyszczono plan. Historia została.', () => { S.plan = emptyState().plan; }); return true; },
+  addset: b => { const { e } = find(b.dataset.id), l = e.sets.at(-1); e.sets.push({ id: uid(), r: l.r, w: l.w }); },
+  delset: b => { const { e, j } = find(b.dataset.id); e.sets.splice(j, 1); },
+  delex: b => { const { list, e, i } = find(b.dataset.id); undoable(`Usunięto „${e.name}”.`, () => list.splice(i, 1)); return true; },
+  up: b => move(b.dataset.id, -1),
+  down: b => move(b.dataset.id, 1),
+  pick: b => { add(b.dataset.v); return true; },
+  undo: () => { if (back) S = JSON.parse(back); }
+};
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-a]');
+  if (!b) { if (!ev.target.closest('#adder')) closeOptions(); return; }
+  if (b.dataset.a !== 'undo') hideToast();
+  if (act[b.dataset.a](b)) return;
+  hideToast(); commit();
+});
+
+document.addEventListener('input', ev => {
+  const t = ev.target, f = t.dataset.f;
+  if (t.id === 'add-name') { option = -1; options(); return; }
+  if (!f) return;
+  hideToast();
+  if (f === 'day') dayOf(t.dataset.id).name = t.value;
+  else if (f === 'ex') find(t.dataset.id).e.name = t.value;
+  else { const n = parseNum(t.value, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; find(t.dataset.id).s[f] = n; }
+  store();
+});
+// Po wyjściu z pola: puste nazwy dostają domyślną, błędne liczby wracają do poprzednich.
+document.addEventListener('change', ev => {
+  const t = ev.target, f = t.dataset.f;
+  if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
+  else if (f === 'ex' && !t.value.trim()) find(t.dataset.id).e.name = t.value = 'Ćwiczenie';
+  else if (f === 'r' || f === 'w') { const { s } = find(t.dataset.id); if (s) t.value = String(s[f]).replace('.', ','); }
+  else return;
+  store();
+});
+document.addEventListener('focusin', ev => {
+  if (/^[rw]$/.test(ev.target.dataset.f)) ev.target.select();
+  if (ev.target.id === 'add-name') options();
+});
+
+// Lista podpowiedzi przy dodawaniu ćwiczenia.
+function add(name) {
+  if (!name.trim()) return;
+  hideToast(); current().push(newExercise(name.trim())); commit(); closeOptions();
+}
+function closeOptions() {
+  option = -1;
+  if (!$('opts')) return;
+  $('opts').hidden = true; $('add-name').setAttribute('aria-expanded', 'false'); $('add-name').removeAttribute('aria-activedescendant');
+}
+function options() {
+  const raw = $('add-name').value.trim(), q = norm(raw); let n = 0, exact = false;
+  const item = (v, label) => `<button type="button" tabindex="-1" role="option" id="opt-${n++}" data-a="pick" data-v="${esc(v)}">${esc(label)}</button>`;
+  let html = Object.entries(LIB).map(([group, list]) => {
+    const m = list.filter(x => q.split(/\s+/).every(w => norm(x).includes(w)));
+    if (list.some(x => norm(x) === q)) exact = true;
+    return m.length ? `<p>${group}</p>` + m.map(x => item(x, x)).join('') : '';
+  }).join('');
+  if (raw && !exact) html += '<p>Własne ćwiczenie</p>' + item(raw, `Dodaj „${raw}”`);
+  $('opts').innerHTML = html; $('opts').hidden = false; $('add-name').setAttribute('aria-expanded', 'true');
+}
+document.addEventListener('keydown', ev => {
+  if (ev.target.id !== 'add-name') return;
+  if (ev.key === 'Escape' || ev.key === 'Tab') return closeOptions();
+  if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+  ev.preventDefault(); if ($('opts').hidden) options();
+  const b = [...$('opts').querySelectorAll('button')]; if (!b.length) return;
+  b[option]?.classList.remove('on');
+  option = ev.key === 'ArrowDown' ? (option + 1) % b.length : (option < 1 ? b.length : option) - 1;
+  b[option].classList.add('on'); b[option].scrollIntoView({ block: 'nearest' });
+  ev.target.setAttribute('aria-activedescendant', b[option].id);
+});
+document.addEventListener('submit', ev => {
+  if (ev.target.id !== 'add-form') return;
+  ev.preventDefault();
+  const v = $('add-name').value, on = $('opts').querySelector('.on');
+  if (on) return add(on.dataset.v);
+  if (!v.trim()) { $('add-name').focus(); options(); return; }
+  add(Object.values(LIB).flat().find(x => norm(x) === norm(v)) || v);
+});
+
+addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
+draw();
