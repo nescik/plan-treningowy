@@ -163,9 +163,11 @@ export function gate(mode, moves) {
 }
 
 export const SYNC = { ok: 'Wszystko zapisane w chmurze.', busy: 'Zapisuję w chmurze…', wait: 'Zmiany są zapisane w telefonie. Wyślą się do chmury, gdy będzie internet.', error: 'Nie udało się zapisać w chmurze. Dane są bezpieczne w telefonie.' };
-export function account(user, sync, moves) {
+export function account(user, sync, moves, setup) {
   return `<h1 class="title" tabindex="-1">Konto</h1><section class="card"><p class="mute">Zalogowano jako</p><h2 style="overflow-wrap:anywhere">${esc(user.login)}</h2><p class="mute" id="sync" role="status" style="margin-top:8px">${SYNC[sync]}</p></section>
     ${moves ? '<section class="card"><h3>Dane sprzed założenia konta</h3><p class="mute">Na tym telefonie są jeszcze plany i treningi zapisane bez konta.</p><div class="btns" style="margin-top:14px"><button class="sec" id="move" data-a="move">Dodaj je do mojego konta</button></div></section>' : ''}
+    ${setup ? `<section class="card"><h3>Dodaj apkę do ekranu telefonu</h3>${setup === 'button' ? '<div class="btns" style="margin-top:14px"><button class="sec" id="install" data-a="install">Zainstaluj</button></div>'
+      : '<p class="mute" style="margin-top:6px"><b>iPhone:</b> otwórz w Safari, dotknij Udostępnij, potem „Do ekranu początkowego”.<br><b>Android:</b> otwórz w Chrome, dotknij ⋮, potem „Dodaj do ekranu głównego”.</p>'}</section>` : ''}
     <details class="card"><summary>Zmień hasło</summary><form id="pass-form"><input type="text" autocomplete="username" value="${esc(user.login)}" hidden>${input('f-old', 'Obecne hasło', 'password', 'current-password')}${input('f-next', 'Nowe hasło', 'password', 'new-password', 'Co najmniej 6 znaków.')}${error}<div class="btns"><button class="pri">Zmień hasło</button></div></form></details>
     <div class="btns"><button class="sec" id="logout" data-a="logout">Wyloguj</button></div>` + tabs('konto');
 }

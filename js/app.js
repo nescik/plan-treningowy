@@ -2,6 +2,7 @@
 import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
 import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
+import { startPwa, installed, canInstall, install } from './pwa.js';
 import * as cloud from './cloud.js';
 import { series } from './progress.js';
 import { drawChart } from './chart.js';
@@ -22,7 +23,7 @@ function draw() {
   let html;
   if (!ready) html = '<p class="mute" style="padding:40vh 0;text-align:center">Wczytuję…</p>';
   else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
-  else if (name === 'konto') html = view.account(user, sync, !!legacy());
+  else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text');
   else if (name === 'trening' && S.active) html = view.workout(S);
   else if (name === 'dzien' && d) html = view.day(S, d);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
@@ -212,6 +213,7 @@ const act = {
   up: b => move(b.dataset.id, -1),
   down: b => move(b.dataset.id, 1),
   pick: b => { add(b.dataset.v); return true; },
+  install: () => { install(); return true; },
   move: () => { addLegacy(); commit(); toast('Dane dodane do konta.', false); return true; },
   logout: () => {
     const out = async () => { const id = user.uid; closeCopy(id, needCode || !cloud.isDirty(S, base)); await cloud.signOut(); go('logowanie'); };
@@ -301,3 +303,4 @@ document.addEventListener('submit', ev => {
 
 addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
 draw();
+startPwa(() => { if (route()[0] === 'konto') draw(); });

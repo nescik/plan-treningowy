@@ -16,6 +16,12 @@ python3 -m http.server 8000
 
 Potem otwórz http://localhost:8000.
 
+Po każdej zmianie plików, przed publikacją, zaktualizuj wersję, bo inaczej telefony jej nie pobiorą:
+
+```bash
+python3 tools/wersja.py
+```
+
 ## Pliki
 
 - `js/app.js`: przełączanie ekranów i obsługa przycisków
@@ -25,6 +31,7 @@ Potem otwórz http://localhost:8000.
 - `js/chart.js`: rysowanie wykresu
 - `js/cloud.js`: konta i synchronizacja z Firebase
 - `firestore.rules`: reguły dostępu do bazy
+- `js/pwa.js`, `sw.js`: instalacja na telefonie, praca bez internetu i aktualizacje
 - `js/exercises.js`: lista ćwiczeń
 
 ## Firebase

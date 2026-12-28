@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#111210">
 <title>Plan treningowy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trening">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="update" role="status" hidden><span>Jest nowa wersja apki.</span><button id="update-go">Odśwież</button></div>
 <main id="app"></main>
 <div id="toast" role="status" hidden><span id="toast-t"></span><button id="undo" data-a="undo">Cofnij</button></div>
 <dialog id="ask" aria-labelledby="ask-t"><h2 id="ask-t"></h2><p id="ask-d"></p><div class="btns"><button class="pri" id="ask-yes"></button><button class="sec" id="ask-no">Wróć</button></div></dialog>
