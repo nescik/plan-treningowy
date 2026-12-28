@@ -32,6 +32,7 @@ python3 tools/wersja.py
 - `js/cloud.js`: konta i synchronizacja z Firebase
 - `firestore.rules`: reguły dostępu do bazy
 - `js/rest.js`: odliczanie przerwy między seriami
+- `fonts/`: krój Archivo (licencja OFL w `fonts/LICENCJA-Archivo.txt`)
 - `js/pwa.js`, `sw.js`: instalacja na telefonie, praca bez internetu i aktualizacje
 - `js/exercises.js`: lista ćwiczeń
 

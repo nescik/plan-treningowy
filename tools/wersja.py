@@ -3,7 +3,7 @@ import hashlib, pathlib, re
 
 root = pathlib.Path(__file__).resolve().parent.parent
 files = ['index.html', 'manifest.webmanifest', 'vendor/firebase.js']
-for pattern in ('css/*.css', 'js/*.js', 'icons/*.png'):
+for pattern in ('css/*.css', 'js/*.js', 'icons/*.png', 'fonts/*.woff2'):
     files += sorted(p.relative_to(root).as_posix() for p in root.glob(pattern))
 digest = hashlib.sha256()
 for f in files:

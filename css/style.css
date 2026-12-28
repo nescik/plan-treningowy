@@ -127,3 +127,28 @@ summary{cursor:pointer;font-weight:600;min-height:32px;line-height:32px}
 .resting main{padding-bottom:180px}
 .resting #toast{bottom:94px}
 h1:focus-visible{outline:0}
+
+/* Wygląd „żółte skosy”: szerokie, mocne litery i kształty ścięte pod kątem --s. */
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(../fonts/archivo-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(../fonts/archivo-latin-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA}
+h1,h2,h3,.big,.item b,.row input,.pri,.sec,#rest b,.cal .done{font-family:Archivo,system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
+h1{font-size:29px}
+.cal-top h1{font-size:22px}
+h2{font-size:20px}
+.item b{font-size:18px}
+.big{font-size:min(60px,14vw);line-height:1.05}
+.row input{font-size:18px}
+.sec{font-size:14px}
+#rest b{font-size:32px}
+.card,.item,input,select,.tick,#opts,#chart .tip,#toast,dialog{border-radius:3px}
+.pri,.sec,.tick,.cal .done,.cal .today,.prog div,.prog i{--s:14px;border-radius:0;clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
+.tick{--s:9px;width:52px;margin-left:-4px}
+.prog div{--s:6px;height:14px}
+.prog i{--s:6px}
+.cal .done,.cal .today{--s:8px;height:36px;align-self:center}
+.cal .today{background:var(--field);box-shadow:inset 0 -4px var(--ink)}
+.cal .done.today{background:var(--acc);box-shadow:inset 0 -5px var(--ink)}
+/* Ścięcie ucina obwódkę, więc zaznaczenie z klawiatury jest w środku. */
+:is(.pri,.sec,.tick,.cal .done):focus-visible{outline-offset:-4px}
+:is(.pri,.tick[aria-pressed=true],.cal .done):focus-visible{outline-color:#16150f}
+@media (max-width:350px){.row input{font-size:15px;padding:0 2px}}
