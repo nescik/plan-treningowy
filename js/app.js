@@ -3,6 +3,8 @@ import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
 import { load, save, newDay, newExercise, emptyState } from './store.js';
 import { LIB } from './exercises.js';
 import { withDemo } from './demo.js';
+import { series } from './progress.js';
+import { drawChart } from './chart.js';
 import * as view from './views.js';
 
 let S = withDemo(load()), back = null, option = -1;
@@ -21,8 +23,10 @@ function draw() {
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
   else if (name === 'plan') html = view.plan(S);
   else if (name === 'edycja' && d) html = view.edit(S, d);
+  else if (name === 'progres') html = view.progressTab(S);
   else html = view.home(S, month);
   $('app').innerHTML = html;
+  if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
 function store() { if (!save(S)) toast('Nie udało się zapisać danych w przeglądarce.', false); }
@@ -124,6 +128,7 @@ document.addEventListener('input', ev => {
 // Po wyjściu z pola: puste nazwy dostają domyślną, błędne liczby wracają do poprzednich.
 document.addEventListener('change', ev => {
   const t = ev.target, f = t.dataset.f;
+  if (t.id === 'chart-ex') { S.chart = t.value; commit(); return; }
   if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
   else if (f === 'ex' && !t.value.trim()) find(t.dataset.id).e.name = t.value = 'Ćwiczenie';
   else if (f === 'r' || f === 'w') { const { s } = find(t.dataset.id); if (s) t.value = String(s[f]).replace('.', ','); }

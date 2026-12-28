@@ -1,9 +1,11 @@
 // Widoki: każda funkcja dostaje dane i zwraca HTML ekranu.
-import { esc, norm, exText, setsText, result, dateKey, fromKey, ago, plural } from './util.js';
+import { exercises, series } from './progress.js';
+import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural } from './util.js';
 
 const PATHS = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 13l5 5 9-11"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', chart: '<path d="M4 4v16h16M8 15l4-5 3 3 5-7"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
@@ -16,6 +18,10 @@ const kg = w => esc(String(w).replace('.', ','));
 const field = (f, id, v, label) =>
   `<input id="${f}-${esc(id)}" data-f="${f}" data-id="${esc(id)}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" maxlength="6" autocomplete="off" value="${kg(v)}" aria-label="${label}">`;
 const cap = first => `<div class="row cap"><span>${first}</span><span>kg</span><span>powt.</span><span></span></div>`;
+
+// Dolny pasek zakładek, widoczny tylko na dwóch głównych ekranach.
+const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', 'cal', 'Trening'], ['progres', 'chart', 'Progres']].map(([h, i, t]) =>
+  `<a href="#${h}" ${on === h ? 'aria-current="page"' : ''}>${svg(i)}${t}</a>`).join('')}</div></nav>`;
 
 function calendar(S, month) {
   const y = month.getFullYear(), m = month.getMonth(), now = new Date(), today = dateKey(now);
@@ -45,7 +51,27 @@ export function home(S, month) {
     S.plan.days.map(d => {
       const l = S.log.findLast(t => t.dayId === d.id);
       return `<a class="item" href="#dzien-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}${l ? ', ostatnio ' + ago(l.start) : ''}</span></span>${svg('next')}</a>`;
-    }).join('');
+    }).join('') + tabs('start');
+}
+
+// Ćwiczenie pokazywane na wykresie: wybrane przez użytkownika albo ostatnio robione.
+export function chosen(S) {
+  const list = exercises(S.log);
+  return list.find(x => x.key === S.chart) || list.find(x => x.real.length) || list[0];
+}
+const longDate = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+
+export function progressTab(S) {
+  const title = '<h1 class="title" tabindex="-1">Progres</h1>', x = chosen(S);
+  if (!x) return title + '<p class="mute">Zakończ pierwszy trening, a tutaj pojawi się wykres Twoich ciężarów.</p>' + tabs('progres');
+  const { points: p, demo, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
+  const change = p.length < 2 ? 'Wykres pokaże zmianę po drugim treningu z tym ćwiczeniem.'
+    : (diff ? `${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${unit}` : 'Bez zmian') + ' od ' + longDate(p[0].t);
+  return title + `<label for="chart-ex" style="margin-top:0">Ćwiczenie</label><select id="chart-ex">${exercises(S.log).map(e => `<option value="${esc(e.key)}" ${e.key === x.key ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+    <section class="card"><p class="mute">${weighted ? 'Najcięższa seria' : 'Najwięcej powtórzeń w serii'}, ostatni trening</p><p class="big">${fmt(last.v)} ${unit}</p><p>${change}</p>
+    <div id="chart" role="slider" tabindex="0" aria-label="Wykres postępu: ${esc(x.name)}"></div>
+    ${demo ? '<p class="mute">To dane przykładowe. Znikną z wykresu, gdy zapiszesz własny trening z tym ćwiczeniem.</p>' : ''}</section>
+    <div class="sect"><h2>Wyniki po kolei</h2></div><ul class="ex-list card" style="margin-top:0">${p.toReversed().map(q => `<li class="line"><a href="#data-${dateKey(q.t)}">${longDate(q.t)}</a><b>${q.text}</b></li>`).join('')}</ul>` + tabs('progres');
 }
 
 export function day(S, d) {

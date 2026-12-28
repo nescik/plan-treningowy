@@ -21,10 +21,20 @@ const DEMO = [
     ['Podciąganie na drążku', [8, 0], [6, 0], [5, 0]],
     ['Wiosłowanie sztangą', [10, 40], [10, 45], [8, 50]]])];
 
-// Dodaje przykłady tylko raz, więc usunięte nie wracają.
+// Te same treningi z sześciu wcześniejszych tygodni, z mniejszym ciężarem, żeby wykres miał co pokazać.
+const LESS = [0, 5, 7.5, 10, 10, 12.5, 15];
+const EARLIER = DEMO.flatMap(t => [1, 2, 3, 4, 5, 6].map(week => {
+  const d = new Date(t.start); d.setDate(d.getDate() - 7 * week);
+  return {
+    ...t, id: t.id + '-' + week, start: d.getTime(), end: d.getTime() + (t.end - t.start),
+    ex: t.ex.map(e => ({ ...e, sets: e.sets.map(s => s.w > 10 ? { ...s, w: Math.max(5, s.w - LESS[week]) } : s.w ? s : { ...s, r: Math.max(2, s.r - Math.ceil(week / 2)) }) }))
+  };
+}));
+
+// Dodaje każdy zestaw przykładów tylko raz, więc usunięte nie wracają.
 export function withDemo(state) {
-  if (state.demoAdded) return state;
-  state.log = [...state.log, ...DEMO].sort((a, b) => a.start - b.start);
-  state.demoAdded = true;
+  if (state.demoAdded === 2) return state;
+  state.log = [...state.log, ...(state.demoAdded ? [] : DEMO), ...EARLIER].sort((a, b) => a.start - b.start);
+  state.demoAdded = 2;
   return state;
 }
