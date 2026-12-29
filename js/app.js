@@ -1,6 +1,6 @@
 // Start aplikacji: przełączanie ekranów i reakcje na dotknięcia oraz wpisywanie.
 import { $, uid, esc, norm, parseNum, setsText, dateKey, stopwatch } from './util.js';
-import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
+import { plateOf, blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
 import { partOf, ownPart, setPart } from './muscles.js';
 import { startRest, stopRest, initRest, paint as paintRest, DEFAULT as REST } from './rest.js';
@@ -23,12 +23,21 @@ const route = () => { const h = location.hash.slice(1), i = h.indexOf('-'); retu
 const go = h => location.replace('#' + h);
 const dayOf = id => planOf(S, id)?.days.find(d => d.id === id);
 
+// Wygląd wybrany w Koncie. Kopia w telefonie działa, zanim apka się wczyta i po wylogowaniu.
+const LOOK = 'plan-treningowy-motyw';
+function paintLook(plate) {
+  const root = document.documentElement;
+  if (S && user) { root.dataset.look = S.theme || ''; try { S.theme ? localStorage.setItem(LOOK, S.theme) : localStorage.removeItem(LOOK); } catch { /* brak miejsca */ } }
+  if (plate === null) delete $('app').dataset.plate; else $('app').dataset.plate = plate;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+}
+
 function draw() {
   const [name, id] = route(), focus = document.activeElement?.id, d = S && dayOf(id);
   let html;
   if (!ready) html = '<p class="mute" style="padding:40vh 0;text-align:center">Wczytuję…</p>';
   else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
-  else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text');
+  else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text', S.theme || '');
   else if (name === 'trening' && S.active) html = view.workout(S, swap);
   else if (name === 'dzien' && d) html = view.day(S, d, open);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id, open);
@@ -37,6 +46,7 @@ function draw() {
   else if (name === 'edycja' && d) html = view.edit(S, d);
   else if (name === 'progres') html = view.progressTab(S, week);
   else html = view.home(S, month);
+  paintLook(!S ? null : name === 'trening' && S.active ? plateOf(S, S.active.dayId) : name === 'dzien' && d ? plateOf(S, id) : null);
   $('app').innerHTML = html;
   if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
   if (focus) $(focus)?.focus({ preventScroll: true });
@@ -191,6 +201,7 @@ function finish() {
 // Akcje przycisków. Te, które zwracają true, same zapisują i rysują ekran.
 const act = {
   month: b => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.v, 1); },
+  look: b => { S.theme = b.dataset.v; },
   week: b => { week = Math.max(0, week + +b.dataset.v); draw(); return true; },
   open: b => { open[b.dataset.id] = +b.dataset.v; draw(); return true; },
   begin: b => { if (!S.active) begin(b.dataset.id); return true; },

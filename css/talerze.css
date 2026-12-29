@@ -1,0 +1,45 @@
+/* Motyw „Talerze”: ten sam układ, kolory i kształty talerzy do sztangi.
+   data-plate to numer dnia w planie: czerwony, niebieski, zielony, żółty. */
+[data-look=talerze]{color-scheme:light;--bg:#fff;--card:#f3f3f6;--field:#e2e3e8;--ink:#17181c;--mute:#5b5d66;--line:#d9dae0;--acc:#d3202f;--on:#fff;--red:#b3131f;--off:#777983;--focus:#1650a8;--cross:#8a8c95;--hint:#6a6c75;--pop:#17181c;--on-pop:#fff}
+[data-look=talerze] [data-plate]{--plate:#4a4c55;--on-plate:#fff}
+[data-look=talerze] [data-plate="0"]{--plate:#d3202f}
+[data-look=talerze] [data-plate="1"]{--plate:#1650a8}
+[data-look=talerze] [data-plate="2"]{--plate:#137a43}
+[data-look=talerze] [data-plate="3"]{--plate:#ffc400;--on-plate:#17181c}
+
+/* Okrągłe kształty zamiast skosów */
+[data-look=talerze] :is(.pri,.sec,.tick,.prog div,.prog i){clip-path:none;border-radius:99px}
+[data-look=talerze] :is(.card,.item,dialog,.day .on button){border-radius:16px}
+[data-look=talerze] :is(input,select,#opts,#toast,#chart .tip,.looks button){border-radius:10px}
+[data-look=talerze] .tick{width:46px;margin-left:0}
+[data-look=talerze] .mus i{clip-path:none;border-radius:3px;background:repeating-linear-gradient(90deg,var(--acc) 0 12px,var(--card) 12px 14px)}
+[data-look=talerze] .mus.nopart i{background:var(--mute)}
+[data-look=talerze] input::placeholder{color:var(--hint);opacity:1}
+[data-look=talerze] :is(.pri,.tick[aria-pressed=true],.cal .done):focus-visible{outline-color:var(--on)}
+
+/* Kalendarz i dni: talerze */
+[data-look=talerze] .cal :is(.done,.today){clip-path:none;border-radius:50%;width:40px;height:40px}
+[data-look=talerze] .cal .today{background:none;box-shadow:inset 0 0 0 3px var(--ink)}
+[data-look=talerze] .cal .done{background:var(--plate);color:var(--on-plate);box-shadow:inset 0 0 0 4px var(--plate),inset 0 0 0 5.5px color-mix(in srgb,var(--on-plate) 45%,transparent)}
+[data-look=talerze] .cal .done.today{box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--bg)}
+[data-look=talerze] .item[data-plate]{--mute:var(--on-plate);--edge:color-mix(in srgb,var(--on-plate) 35%,transparent);--shine:color-mix(in srgb,var(--on-plate) 13%,transparent);color:var(--on-plate);background:radial-gradient(circle at calc(100% - 27px) 50%,var(--shine) 0 31px,var(--edge) 32px 33.5px,var(--shine) 34.5px 69px,#0003 70px 72px,var(--shine) 73px 84px,transparent 85px) var(--plate)}
+[data-look=talerze] .item[data-plate] svg{width:26px;height:26px;padding:4px;border-radius:50%;background:var(--on-plate);color:var(--plate);stroke-width:3}
+[data-look=talerze] .item[data-plate="3"] svg{color:#fff}
+[data-look=talerze] .item.live{background:#17181c;color:#fff}
+
+/* Dzień i trening: cały ekran w kolorze dnia, a na nim białe karty */
+[data-look=talerze]:has(main[data-plate="0"]){--bg:#d3202f}
+[data-look=talerze]:has(main[data-plate="1"]){--bg:#1650a8}
+[data-look=talerze]:has(main[data-plate="2"]){--bg:#137a43}
+[data-look=talerze]:has(main[data-plate="3"]){--bg:#ffc400}
+[data-look=talerze] main[data-plate]{--ink:var(--on-plate);--mute:var(--on-plate);--red:var(--on-plate);--hint:var(--on-plate);--focus:var(--on-plate);--acc:#fff;--on:#17181c;--field:#0003;--line:color-mix(in srgb,var(--on-plate) 32%,transparent);--card:#fff;color:var(--ink)}
+[data-look=talerze] main[data-plate="3"]{--acc:#17181c;--on:#fff;--field:#0000001f}
+[data-look=talerze] main[data-plate] :is(.card,#opts,.day .on button){--ink:#17181c;--mute:#5b5d66;--field:#ececf0;--line:#d9dae0;--hint:#6a6c75;--focus:#17181c;--bg:#f3f3f6;--acc:var(--plate);--on:var(--on-plate);color:var(--ink)}
+[data-look=talerze] main[data-plate] option{color:#17181c;background:#fff}
+
+/* Czarne paski na dole */
+[data-look=talerze] :is(.tabs,#rest){--card:#17181c;--field:#17181c;--line:#3a3c44;--ink:#fff;--mute:#b9bbc4;--acc:#ffc400;--on:#17181c;--focus:#ffc400;color:#fff}
+[data-look=talerze] .tabs{border-top-color:#17181c}
+[data-look=talerze] .tabs a[aria-current]{color:#fff;box-shadow:inset 0 4px var(--acc)}
+[data-look=talerze] #rest.over{color:var(--on)}
+[data-look=talerze] #update{background:#ffc400;color:#17181c}

@@ -7,6 +7,7 @@ Prosta aplikacja do układania planu i zapisywania treningów na siłowni, przez
 - kilka planów do wyboru, każdy podzielony na dni, z osobnym ciężarem i powtórzeniami dla każdej serii
 - wykres postępu dla każdego ćwiczenia
 - liczba serii na każdą partię mięśniową w tygodniu
+- dwa wyglądy do wyboru w Koncie: ciemny i „Talerze”
 - pomiar czasu treningu i średni czas w Progresie
 - zamiana i dodawanie ćwiczeń w trakcie treningu, bez zmiany planu
 - trening z odhaczaniem serii, zmianą ciężaru i podglądem poprzedniego wyniku
@@ -29,6 +30,7 @@ python3 tools/wersja.py
 
 - `js/app.js`: przełączanie ekranów i obsługa przycisków
 - `js/views.js`: wygląd ekranów
+- `css/talerze.css`: drugi wygląd, nadpisuje kolory z `css/style.css`
 - `js/store.js`: kształt danych i ich kopia w telefonie
 - `js/progress.js`: obliczanie postępu z historii
 - `js/chart.js`: rysowanie wykresu

@@ -10,6 +10,8 @@ export const newDay = (name, ex = []) => ({ id: uid(), name, ex });
 export const newPlan = (name, days = [newDay('Dzień 1')]) => ({ id: uid(), name, days });
 // Plan wybrany przez użytkownika oraz plan, do którego należy dany dzień.
 export const currentPlan = s => s.plans.find(p => p.id === s.planId) || s.plans[0];
+// Numer dnia w planie, według którego motyw „Talerze” dobiera kolor. Usunięte dni dostają szary.
+export const plateOf = (s, dayId) => { const i = planOf(s, dayId)?.days.findIndex(d => d.id === dayId) ?? -1; return i < 0 ? 'x' : i % 4; };
 export const planOf = (s, dayId) => s.plans.find(p => p.days.some(d => d.id === dayId));
 
 // plans: ułożone plany; planId: wybrany plan; active: trwający trening; log: zakończone treningi

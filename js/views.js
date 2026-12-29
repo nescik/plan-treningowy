@@ -2,7 +2,7 @@
 import { exercises, series, minutes, averageTime } from './progress.js';
 import { PARTS, partOf, week } from './muscles.js';
 import { OPTIONS, DEFAULT, clock } from './rest.js';
-import { currentPlan, planOf } from './store.js';
+import { currentPlan, planOf, plateOf } from './store.js';
 import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural, stopwatch, minText } from './util.js';
 
 const PATHS = {
@@ -29,13 +29,13 @@ const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', '
 
 function calendar(S, month) {
   const y = month.getFullYear(), m = month.getMonth(), now = new Date(), today = dateKey(now);
-  const done = new Set(S.log.map(t => dateKey(t.start)));
+  const done = new Map(S.log.map(t => [dateKey(t.start), t.dayId]));
   const blanks = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
   let cells = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'].map(d => `<span class="wd">${d}</span>`).join('') + '<span></span>'.repeat(blanks);
   let n = 0;
   for (let d = 1; d <= days; d++) {
     const k = dateKey(new Date(y, m, d)), c = k === today ? 'today' : '';
-    if (done.has(k)) { n++; cells += `<a class="done ${c}" href="#data-${k}" aria-label="${d}, był trening">${d}</a>`; }
+    if (done.has(k)) { n++; cells += `<a class="done ${c}" data-plate="${plateOf(S, done.get(k))}" href="#data-${k}" aria-label="${d}, był trening">${d}</a>`; }
     else cells += `<span class="${c}">${d}</span>`;
   }
   const last = y === now.getFullYear() && m === now.getMonth();
@@ -55,7 +55,7 @@ export function home(S, month) {
     <div class="two"><a class="sec" id="to-plans" href="#plany">Wybierz plan</a><a class="sec" id="to-plan" href="#plan">Edytuj plan</a></div>` +
     currentPlan(S).days.map(d => {
       const l = S.log.findLast(t => t.dayId === d.id);
-      return `<a class="item" href="#dzien-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}${l ? ', ostatnio ' + ago(l.start) : ''}</span></span>${svg('next')}</a>`;
+      return `<a class="item" data-plate="${plateOf(S, d.id)}" href="#dzien-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}${l ? ', ostatnio ' + ago(l.start) : ''}</span></span>${svg('next')}</a>`;
     }).join('') + tabs('start');
 }
 
@@ -165,7 +165,7 @@ export function plan(S) {
   const P = currentPlan(S), D = P.days;
   return head('Edytuj plan', 'start') + `<label for="plan-name" style="margin-top:0">Nazwa planu</label><input id="plan-name" data-f="plan" maxlength="40" autocomplete="off" value="${esc(P.name)}">
     <h2 style="margin-top:24px">Dni treningowe</h2>` +
-    D.map(d => `<a class="item" href="#edycja-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}</span></span>${svg('next')}</a>`).join('') +
+    D.map(d => `<a class="item" data-plate="${plateOf(S, d.id)}" href="#edycja-${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mute">${d.ex.length ? exText(d.ex.length) : 'Brak ćwiczeń'}</span></span>${svg('next')}</a>`).join('') +
     `<div class="btns"><button class="sec" id="add-day" data-a="addday" ${D.length > 6 ? 'disabled' : ''}>${D.length > 6 ? 'Masz już 7 dni' : 'Dodaj dzień'}</button>
     ${S.plans.length > 1 ? '<button class="txt danger" id="del-plan" data-a="delplan">Usuń ten plan</button>' : ''}</div>`;
 }
@@ -197,8 +197,10 @@ export function gate(mode, moves) {
 }
 
 export const SYNC = { ok: 'Wszystko zapisane w chmurze.', busy: 'Zapisuję w chmurze…', wait: 'Zmiany są zapisane w telefonie. Wyślą się do chmury, gdy będzie internet.', error: 'Nie udało się zapisać w chmurze. Dane są bezpieczne w telefonie.' };
-export function account(user, sync, moves, setup) {
+const LOOKS = [['', 'Ciemny', 'dark'], ['talerze', 'Talerze', 'plates']];
+export function account(user, sync, moves, setup, look) {
   return `<h1 class="title" tabindex="-1">Konto</h1><section class="card"><p class="mute">Zalogowano jako</p><h2 style="overflow-wrap:anywhere">${esc(user.login)}</h2><p class="mute" id="sync" role="status" style="margin-top:8px">${SYNC[sync]}</p></section>
+    <section class="card"><h3 id="look-t">Wygląd</h3><div class="looks" role="radiogroup" aria-labelledby="look-t">${LOOKS.map(([v, name, c]) => `<button id="look-${c}" data-a="look" data-v="${v}" role="radio" aria-checked="${v === look}"><span class="look ${c}"><i></i><i></i>${v ? '<i></i>' : ''}</span>${name}</button>`).join('')}</div></section>
     ${moves ? '<section class="card"><h3>Dane sprzed założenia konta</h3><p class="mute">Na tym telefonie są jeszcze plany i treningi zapisane bez konta.</p><div class="btns" style="margin-top:14px"><button class="sec" id="move" data-a="move">Dodaj je do mojego konta</button></div></section>' : ''}
     ${setup ? `<section class="card"><h3>Dodaj apkę do ekranu telefonu</h3>${setup === 'button' ? '<div class="btns" style="margin-top:14px"><button class="sec" id="install" data-a="install">Zainstaluj</button></div>'
       : '<p class="mute" style="margin-top:6px"><b>iPhone:</b> otwórz w Safari, dotknij Udostępnij, potem „Do ekranu początkowego”.<br><b>Android:</b> otwórz w Chrome, dotknij ⋮, potem „Dodaj do ekranu głównego”.</p>'}</section>` : ''}
