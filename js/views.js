@@ -104,7 +104,7 @@ export function day(S, d) {
 }
 
 // Wybór ćwiczenia z listy albo wpisanie własnego.
-const adder = (label, button) => `<div id="adder"><label for="add-name">${label}</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">${button}</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>`;
+const adder = (label, button) => `<div id="adder"><label for="add-name">${label}</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">${button}</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>`;
 
 // Ostatni wynik ćwiczenia: najpierw z tego samego dnia planu, potem z dowolnego.
 export function previous(S, name, dayId) {
