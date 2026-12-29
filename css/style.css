@@ -173,3 +173,14 @@ input{-webkit-user-select:text;user-select:text}
 .part{display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px}
 .part label{margin:0;font-weight:400;font-size:14px;color:var(--mute)}
 .part select{width:auto;height:44px}
+/* Zamiana ćwiczenia w treningu */
+.ex-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-8px 0 0}
+.ex-top h3{min-width:0;overflow-wrap:anywhere}
+.ex-top button{flex:none;color:var(--mute);margin-right:-10px}
+.card #adder{margin:0 0 10px}
+.card #adder label{margin-top:4px}
+.card #opts{background:var(--bg)}
+.week .part label{color:var(--ink);font-size:16px;min-width:0;overflow-wrap:anywhere}
+.week .part select{flex:none}
+#add-form .pri{flex:none;padding:0 24px}
+#add-form input{min-width:0}

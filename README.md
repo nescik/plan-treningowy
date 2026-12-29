@@ -8,6 +8,7 @@ Prosta aplikacja do układania planu i zapisywania treningów na siłowni, przez
 - wykres postępu dla każdego ćwiczenia
 - liczba serii na każdą partię mięśniową w tygodniu
 - pomiar czasu treningu i średni czas w Progresie
+- zamiana i dodawanie ćwiczeń w trakcie treningu, bez zmiany planu
 - trening z odhaczaniem serii, zmianą ciężaru i podglądem poprzedniego wyniku
 
 ## Uruchomienie lokalne

@@ -14,6 +14,7 @@ import * as view from './views.js';
 let { user = null, S = null, base = null } = loadCopy() || {};
 let ready = !!user, needCode = false, busy = false, sync = 'ok', back = null, option = -1;
 const now = new Date();
+let swap = ''; // id ćwiczenia zamienianego w trakcie treningu
 let week = 0; // ile tygodni temu pokazuje Progres
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -27,7 +28,7 @@ function draw() {
   if (!ready) html = '<p class="mute" style="padding:40vh 0;text-align:center">Wczytuję…</p>';
   else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
   else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text');
-  else if (name === 'trening' && S.active) html = view.workout(S);
+  else if (name === 'trening' && S.active) html = view.workout(S, swap);
   else if (name === 'dzien' && d) html = view.day(S, d);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
   else if (name === 'plany') html = view.plans(S);
@@ -216,6 +217,13 @@ const act = {
     undoable(`Usunięto plan „${p.name}”. Historia została.`, () => { S.plans = S.plans.filter(x => x !== p); S.planId = S.plans[0].id; });
     go('plany'); return true;
   },
+  swap: b => {
+    const { e } = find(b.dataset.id);
+    if (swap === e.id) swap = '';
+    else if (e.sets.every(s => s.d)) { toast('Wszystkie serie są już zrobione. Nowe ćwiczenie dodasz na dole.', false); return true; }
+    else swap = e.id;
+    draw(); if (swap) options(); return true;
+  },
   addset: b => { const { e } = find(b.dataset.id), l = e.sets.at(-1); e.sets.push({ id: uid(), r: l.r, w: l.w }); },
   // Usuwa ostatnią serię tylko z trwającego treningu, plan zostaje bez zmian.
   dropset: b => { const { e } = find(b.dataset.id); if (e.sets.length > 1) undoable(`Usunięto serię ${e.sets.length}: ${e.name}.`, () => e.sets.pop()); return true; },
@@ -259,6 +267,7 @@ document.addEventListener('change', ev => {
   const t = ev.target, f = t.dataset.f;
   if (t.id === 'rest-len') { S.rest = +t.value; if (!S.rest) stopRest(); store(); return; }
   if (t.id === 'chart-ex') { S.chart = t.value; commit(); return; }
+  if (t.dataset.name) { setPart(S, t.dataset.name, t.value); commit(); return; }
   if (t.dataset.part) { setPart(S, find(t.dataset.part).e.name, t.value); commit(); return; }
   if (f === 'plan' && !t.value.trim()) currentPlan(S).name = t.value = 'Mój plan';
   else if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
@@ -288,7 +297,24 @@ document.addEventListener('focusin', ev => {
 // Lista podpowiedzi przy dodawaniu ćwiczenia.
 function add(name) {
   if (!name.trim()) return;
-  hideToast(); current().push(newExercise(name.trim())); commit(); closeOptions();
+  if (route()[0] === 'trening' && S.active) addToWorkout(name.trim());
+  else { hideToast(); current().push(newExercise(name.trim())); commit(); }
+  closeOptions();
+}
+// Dodaje lub zamienia ćwiczenie tylko w trwającym treningu. Ciężary bierze z ostatniego razu.
+function addToWorkout(name) {
+  const list = S.active.ex, i = list.findIndex(e => e.id === swap), old = list[i];
+  swap = '';
+  if (old && norm(old.name) === norm(name)) { draw(); return; }
+  const last = view.previous(S, name, S.active.dayId), left = old && old.sets.filter(s => !s.d);
+  const plan = left || (last.length ? last : [{ r: 10 }, { r: 10 }, { r: 10 }]);
+  const sets = plan.map((s, n) => { const p = last[n] || last.at(-1) || { r: s.r, w: 0 }; return { id: uid(), r: p.r, w: p.w, d: false }; });
+  const e = { id: uid(), name, sets };
+  undoable(old ? `Zamieniono na: ${name}.` : `Dodano: ${name}.`, () => {
+    if (!old) list.push(e);
+    else if (left.length === old.sets.length) list.splice(i, 1, e);
+    else { old.sets = old.sets.filter(s => s.d); list.splice(i + 1, 0, e); } // zrobione serie zostają przy starym
+  });
 }
 function closeOptions() {
   option = -1;
@@ -298,12 +324,14 @@ function closeOptions() {
 function options() {
   const raw = $('add-name').value.trim(), q = norm(raw); let n = 0, exact = false;
   const item = (v, label) => `<button type="button" tabindex="-1" role="option" id="opt-${n++}" data-a="pick" data-v="${esc(v)}">${esc(label)}</button>`;
-  let html = Object.entries(LIB).map(([group, list]) => {
+  const now = find(swap).e, part = now && partOf(S, now.name); // przy zamianie najpierw ta sama partia
+  const groups = Object.entries(LIB).map(([g, l]) => [g, now ? l.filter(x => norm(x) !== norm(now.name)) : l]).sort((a, b) => (b[0] === part) - (a[0] === part));
+  let html = groups.map(([group, list]) => {
     const m = list.filter(x => q.split(/\s+/).every(w => norm(x).includes(w)));
     if (list.some(x => norm(x) === q)) exact = true;
     return m.length ? `<p>${group}</p>` + m.map(x => item(x, x)).join('') : '';
   }).join('');
-  if (raw && !exact) html += '<p>Własne ćwiczenie</p>' + item(raw, `Dodaj „${raw}”`);
+  if (raw && !exact) html += '<p>Własne ćwiczenie</p>' + item(raw, `${now ? 'Zamień na' : 'Dodaj'} „${raw}”`);
   $('opts').innerHTML = html; $('opts').hidden = false; $('add-name').setAttribute('aria-expanded', 'true');
 }
 document.addEventListener('keydown', ev => {
@@ -327,7 +355,7 @@ document.addEventListener('submit', ev => {
   add(Object.values(LIB).flat().find(x => norm(x) === norm(v)) || v);
 });
 
-addEventListener('hashchange', () => { $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { swap = ''; $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
 draw();
 initRest(() => route()[0] === 'trening' && !!S?.active);
 startPwa(() => { if (route()[0] === 'konto') draw(); });

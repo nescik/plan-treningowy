@@ -77,7 +77,7 @@ function weekCard(S, back) {
     <p aria-live="polite"><b>${back ? back === 1 ? 'Poprzedni tydzień' : back + ' tyg. temu' : 'Ten tydzień'}</b><span class="mute">${from} – ${short(w.last)}, ${plural(w.trainings, 'trening', 'treningi', 'treningów')}</span></p>
     <button class="icon" id="w-next" data-a="week" data-v="-1" aria-label="Późniejszy tydzień" ${back ? '' : 'disabled'}>${svg('next')}</button></div>` +
     (w.trainings ? `<ul>${w.rows.map(([p, n]) => row(p, n, '')).join('')}${w.unknown.length ? row('Bez partii', w.unknown.reduce((a, u) => a + u.n, 0), 'nopart') : ''}</ul>` +
-      (w.unknown.length ? `<p class="mute none">Wybierz partię w edycji planu: ${w.unknown.map(u => esc(u.name)).join(', ')}</p>` : '') +
+      (w.unknown.length ? `<div class="none"><p class="mute">Wybierz partię</p>${w.unknown.map((u, i) => `<div class="part"><label for="u-${i}">${esc(u.name)}</label><select id="u-${i}" data-name="${esc(u.name)}"><option value="">Wybierz</option>${PARTS.map(p => `<option>${p}</option>`).join('')}</select></div>`).join('')}</div>` : '') +
       (w.none.length ? `<p class="mute none">Bez serii: ${w.none.join(', ').toLowerCase()}</p>` : '')
       : '<p class="mute none">Brak treningów w tym tygodniu</p>') + '</section>';
 }
@@ -103,8 +103,11 @@ export function day(S, d) {
     <div class="btns" style="margin-top:14px"><button class="pri" id="begin" data-a="begin" data-id="${esc(d.id)}">Rozpocznij trening</button><a class="sec" href="#start">Jeszcze nie</a></div>${list}`;
 }
 
+// Wybór ćwiczenia z listy albo wpisanie własnego.
+const adder = (label, button) => `<div id="adder"><label for="add-name">${label}</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">${button}</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>`;
+
 // Ostatni wynik ćwiczenia: najpierw z tego samego dnia planu, potem z dowolnego.
-function previous(S, name, dayId) {
+export function previous(S, name, dayId) {
   const has = t => t.ex.find(e => norm(e.name) === norm(name));
   const t = S.log.findLast(t => t.dayId === dayId && has(t)) || S.log.findLast(has);
   return t ? has(t).sets : [];
@@ -115,17 +118,18 @@ export const progress = a => {
   return `<p class="line"><span class="mute">Zrobione ${n} z ${all.length} serii</span><b id="clock" role="timer" aria-label="Czas treningu">${stopwatch(Date.now() - a.start)}</b></p><div><i style="width:${all.length ? 100 * n / all.length : 0}%"></i></div>`;
 };
 
-export function workout(S) {
-  const a = S.active;
+// swap: id ćwiczenia, które użytkownik właśnie zamienia
+export function workout(S, swap) {
+  const a = S.active, swapping = a.ex.some(e => e.id === swap);
   return head(a.dayName, 'start') + `<div class="prog" id="prog">${progress(a)}</div>
     <div class="rest-set"><label for="rest-len">Przerwa po serii</label><select id="rest-len">${OPTIONS.map(s => `<option value="${s}" ${s === (S.rest ?? DEFAULT) ? 'selected' : ''}>${s ? clock(s) : 'Wyłączona'}</option>`).join('')}</select></div>` +
     a.ex.map(e => {
       const p = previous(S, e.name, a.dayId);
-      return `<section class="card"><h3>${esc(e.name)}</h3>${cap('Ostatnio')}${e.sets.map((s, j) =>
+      return `<section class="card"><div class="ex-top"><h3>${esc(e.name)}</h3><button id="sw-${esc(e.id)}" data-a="swap" data-id="${esc(e.id)}" aria-expanded="${e.id === swap}" aria-label="${e.id === swap ? 'Anuluj zamianę' : 'Zamień: ' + esc(e.name)}">${e.id === swap ? 'Anuluj' : 'Zamień'}</button></div>${e.id === swap ? adder('Zamień na', 'Zamień') : ''}${cap('Ostatnio')}${e.sets.map((s, j) =>
         `<div class="row"><div class="n"><b>Seria ${j + 1}</b><span>${p.find(x => x.n === j) ? result(p.find(x => x.n === j)) : 'brak'}</span></div>${field('w', s.id, s.w, 'Ciężar w kg, seria ' + (j + 1))}${field('r', s.id, s.r, 'Powtórzenia, seria ' + (j + 1))}
         <button class="tick" id="t-${esc(s.id)}" data-a="tick" data-id="${esc(s.id)}" aria-pressed="${!!s.d}" aria-label="Seria ${j + 1} zrobiona">${svg('ok')}</button></div>`).join('')}
         <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button><button class="less" id="ds-${esc(e.id)}" data-a="dropset" data-id="${esc(e.id)}" ${e.sets.length < 2 ? 'disabled' : ''}>− Usuń serię</button></div></section>`;
-    }).join('') +
+    }).join('') + (swapping ? '' : adder('Dodaj ćwiczenie', 'Dodaj')) +
     `<div class="btns"><button class="pri" id="finish" data-a="finish">Zakończ trening</button><button class="txt danger" id="abandon" data-a="abandon">Porzuć bez zapisywania</button></div>`;
 }
 
@@ -163,7 +167,7 @@ export function edit(S, d) {
       <div class="part"><label for="p-${esc(e.id)}">Partia</label><select id="p-${esc(e.id)}" data-part="${esc(e.id)}"><option value="">Wybierz</option>${PARTS.map(p => `<option ${p === partOf(S, e.name) ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       ${cap('')}${e.sets.map((s, j) => `<div class="row"><b>Seria ${j + 1}</b>${field('w', s.id, s.w, 'Ciężar w kg, seria ' + (j + 1))}${field('r', s.id, s.r, 'Powtórzenia, seria ' + (j + 1))}${icon('delset', s.id, 'Usuń serię ' + (j + 1), 'x', e.sets.length < 2)}</div>`).join('')}
       <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button>${icon('up', e.id, 'Przesuń wyżej', 'up', !i)}${icon('down', e.id, 'Przesuń niżej', 'down', i === d.ex.length - 1)}${icon('delex', e.id, 'Usuń ćwiczenie', 'bin')}</div></section>`).join('') +
-    `<div id="adder"><label for="add-name">Dodaj ćwiczenie</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">Dodaj</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>
+    adder('Dodaj ćwiczenie', 'Dodaj') + `
     <div class="btns"><a class="sec" href="#plan">Gotowe</a>${planOf(S, d.id).days.length > 1 ? `<button class="txt danger" id="del-day" data-a="delday" data-id="${esc(d.id)}">Usuń ten dzień</button>` : ''}</div>`;
 }
 
