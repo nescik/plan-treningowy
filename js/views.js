@@ -12,7 +12,7 @@ const PATHS = {
   user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
 };
-const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
+export const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
 const icon = (a, id, label, k, off) =>
   `<button class="icon" id="${a}-${esc(id)}" data-a="${a}" data-id="${esc(id)}" aria-label="${esc(label)}" ${off ? 'disabled' : ''}>${svg(k)}</button>`;
 const head = (title, back) =>
@@ -24,10 +24,10 @@ const field = (f, id, v, label) =>
 const cap = first => `<div class="row cap"><span>${first}</span><span>kg</span><span>powt.</span><span></span></div>`;
 
 // Dolny pasek zakładek, widoczny tylko na głównych ekranach.
-const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', 'cal', 'Trening'], ['progres', 'chart', 'Progres'], ['konto', 'user', 'Konto']].map(([h, i, t]) =>
+export const tabs = on => `<nav class="tabs" aria-label="Zakładki"><div>${[['start', 'cal', 'Trening'], ['progres', 'chart', 'Progres'], ['konto', 'user', 'Konto']].map(([h, i, t]) =>
   `<a href="#${h}" ${on === h ? 'aria-current="page"' : ''}>${svg(i)}${t}</a>`).join('')}</div></nav>`;
 
-function calendar(S, month) {
+export function calendar(S, month) {
   const y = month.getFullYear(), m = month.getMonth(), now = new Date(), today = dateKey(now);
   const done = new Map(S.log.map(t => [dateKey(t.start), t.dayId]));
   const blanks = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
@@ -41,10 +41,10 @@ function calendar(S, month) {
   const last = y === now.getFullYear() && m === now.getMonth();
   return `<section aria-label="Kalendarz treningów"><div class="cal-top">
     <button class="icon" id="m-prev" data-a="month" data-v="-1" aria-label="Poprzedni miesiąc">${svg('back')}</button>
-    <h1 tabindex="-1">${month.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h1>
+    <h1 tabindex="-1">${month.toLocaleDateString('pl-PL', { month: 'long' }).replace(/^./, c => c.toUpperCase())} <span class="yr">${y}</span></h1>
     <button class="icon" id="m-next" data-a="month" data-v="1" aria-label="Następny miesiąc" ${last ? 'disabled' : ''}>${svg('next')}</button></div>
     <div class="cal">${cells}</div>
-    <p class="mute" style="text-align:center;margin-top:8px">${n ? plural(n, 'dzień treningowy', 'dni treningowe', 'dni treningowych') + ' w tym miesiącu. Dotknij zaznaczonego dnia, żeby zobaczyć trening.' : 'Brak treningów w tym miesiącu'}</p></section>`;
+    <p class="mute cal-note" style="text-align:center;margin-top:8px">${n ? plural(n, 'dzień treningowy', 'dni treningowe', 'dni treningowych') + ' w tym miesiącu. Dotknij zaznaczonego dnia, żeby zobaczyć trening.' : 'Brak treningów w tym miesiącu'}</p></section>`;
 }
 
 export function home(S, month) {
@@ -67,7 +67,7 @@ export function chosen(S) {
 const longDate = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
 
 // Liczba zrobionych serii na każdą partię w wybranym tygodniu.
-function weekCard(S, back) {
+export function weekCard(S, back) {
   const w = week(S, back), max = Math.max(...w.rows.map(r => r[1]), w.unknown.reduce((a, u) => a + u.n, 0));
   const short = d => d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
   const from = w.from.getMonth() === w.last.getMonth() ? w.from.getDate() : short(w.from);
@@ -82,9 +82,15 @@ function weekCard(S, back) {
       : '<p class="mute none">Brak treningów w tym tygodniu</p>') + '</section>';
 }
 
+export function timeCard(S) {
+  const time = averageTime(S.log);
+  return time ? `<section class="card time"><p class="mute">Średni czas treningu</p><p class="big">${minText(time.avg)}</p><p>Ostatni trening: ${minText(time.last)}</p></section>` : '';
+}
+export const resultList = p => `<div class="sect"><h2>Wyniki po kolei</h2></div><ul class="ex-list card" style="margin-top:0">${p.toReversed().map(q => `<li class="line"><a href="#data-${dateKey(q.t)}">${longDate(q.t)}</a><b>${q.text}</b></li>`).join('')}</ul>`;
+
 export function progressTab(S, back) {
-  const x = chosen(S), time = averageTime(S.log);
-  const title = '<h1 class="title" tabindex="-1">Progres</h1>' + (time ? `<section class="card time"><p class="mute">Średni czas treningu</p><p class="big">${minText(time.avg)}</p><p>Ostatni trening: ${minText(time.last)}</p></section>` : '') + (x ? weekCard(S, back) : '');
+  const x = chosen(S);
+  const title = '<h1 class="title" tabindex="-1">Progres</h1>' + timeCard(S) + (x ? weekCard(S, back) : '');
   if (!x) return title + '<p class="mute">Zakończ pierwszy trening, a tutaj pojawi się wykres Twoich ciężarów.</p>' + tabs('progres');
   const { points: p, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
   const change = p.length < 2 ? 'Wykres pokaże zmianę po drugim treningu z tym ćwiczeniem.'
@@ -92,7 +98,7 @@ export function progressTab(S, back) {
   return title + `<label for="chart-ex" style="margin-top:0">Ćwiczenie</label><select id="chart-ex">${exercises(S.log).map(e => `<option value="${esc(e.key)}" ${e.key === x.key ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
     <section class="card"><p class="mute">${weighted ? 'Najcięższa seria' : 'Najwięcej powtórzeń w serii'}, ostatni trening</p><p class="big">${fmt(last.v)} ${unit}</p><p>${change}</p>
     <div id="chart" role="slider" tabindex="0" aria-label="Wykres postępu: ${esc(x.name)}"></div></section>
-    <div class="sect"><h2>Wyniki po kolei</h2></div><ul class="ex-list card" style="margin-top:0">${p.toReversed().map(q => `<li class="line"><a href="#data-${dateKey(q.t)}">${longDate(q.t)}</a><b>${q.text}</b></li>`).join('')}</ul>` + tabs('progres');
+    ${resultList(p)}` + tabs('progres');
 }
 
 // Lista ćwiczeń dnia: serie × najwięcej powtórzeń, a w rozwiniętym także najwyższy ciężar.
@@ -129,9 +135,9 @@ export const progress = a => {
 };
 
 // swap: id ćwiczenia, które użytkownik właśnie zamienia
-export function workout(S, swap) {
+export function workout(S, swap, solo) {
   const a = S.active, swapping = a.ex.some(e => e.id === swap);
-  return head(a.dayName, 'start') + `<div class="prog" id="prog">${progress(a)}</div>
+  return head(a.dayName, 'start').replace('</h1>', solo ? '</h1><button class="txt" id="solo" data-a="solo">Po jednej</button>' : '</h1>') + `<div class="prog" id="prog">${progress(a)}</div>
     <div class="rest-set"><label for="rest-len">Przerwa po serii</label><select id="rest-len">${OPTIONS.map(s => `<option value="${s}" ${s === (S.rest ?? DEFAULT) ? 'selected' : ''}>${s ? clock(s) : 'Wyłączona'}</option>`).join('')}</select></div>` +
     a.ex.map(e => {
       const p = previous(S, e.name, a.dayId);

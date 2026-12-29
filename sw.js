@@ -1,6 +1,6 @@
 // Trzyma pliki apki w telefonie, żeby otwierała się bez internetu.
 // VERSION i FILES uzupełnia tools/wersja.py. Uruchom go po każdej zmianie plików.
-const VERSION = 'c629332c0718';
+const VERSION = 'e875f9d20e86';
 const FILES = [
   './',
   'manifest.webmanifest',
@@ -17,13 +17,16 @@ const FILES = [
   'js/pwa.js',
   'js/rest.js',
   'js/store.js',
+  'js/talerze.js',
   'js/util.js',
   'js/views.js',
   'icons/180.png',
   'icons/192.png',
   'icons/512.png',
   'fonts/archivo-latin-ext.woff2',
-  'fonts/archivo-latin.woff2'
+  'fonts/archivo-latin.woff2',
+  'fonts/archivo-tekst-latin-ext.woff2',
+  'fonts/archivo-tekst-latin.woff2'
 ];
 const PREFIX = 'plan-treningowy-', CACHE = PREFIX + VERSION;
 

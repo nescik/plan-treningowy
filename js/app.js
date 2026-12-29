@@ -9,6 +9,7 @@ import * as cloud from './cloud.js';
 import { series } from './progress.js';
 import { drawChart } from './chart.js';
 import * as view from './views.js';
+import * as plates from './talerze.js';
 
 // user: zalogowana osoba; S: jej dane; base: ostatni znany stan chmury
 let { user = null, S = null, base = null } = loadCopy() || {};
@@ -16,6 +17,7 @@ let ready = !!user, needCode = false, busy = false, sync = 'ok', back = null, op
 const now = new Date();
 let swap = ''; // id ćwiczenia zamienianego w trakcie treningu
 let open = {}; // rozwinięte ćwiczenie na liście: { id dnia lub treningu: numer }
+let list = false, at = '', tapped = 0; // motyw „Talerze”: lista zamiast jednej serii, ostatnio dotknięta seria
 let week = 0; // ile tygodni temu pokazuje Progres
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -34,18 +36,19 @@ function paintLook(plate) {
 
 function draw() {
   const [name, id] = route(), focus = document.activeElement?.id, d = S && dayOf(id);
+  const T = S?.theme === 'talerze'; // ten motyw ma własny układ trzech ekranów
   let html;
   if (!ready) html = '<p class="mute" style="padding:40vh 0;text-align:center">Wczytuję…</p>';
   else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
   else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text', S.theme || '');
-  else if (name === 'trening' && S.active) html = view.workout(S, swap);
+  else if (name === 'trening' && S.active) html = T && !list ? plates.solo(S, at) : view.workout(S, swap, T);
   else if (name === 'dzien' && d) html = view.day(S, d, open);
   else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id, open);
   else if (name === 'plany') html = view.plans(S);
   else if (name === 'plan') html = view.plan(S);
   else if (name === 'edycja' && d) html = view.edit(S, d);
-  else if (name === 'progres') html = view.progressTab(S, week);
-  else html = view.home(S, month);
+  else if (name === 'progres') html = (T ? plates : view).progressTab(S, week);
+  else html = (T ? plates : view).home(S, month);
   paintLook(!S ? null : name === 'trening' && S.active ? plateOf(S, S.active.dayId) : name === 'dzien' && d ? plateOf(S, id) : null);
   $('app').innerHTML = html;
   if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
@@ -202,6 +205,16 @@ function finish() {
 const act = {
   month: b => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.v, 1); },
   look: b => { S.theme = b.dataset.v; },
+  solo: () => { list = !list; swap = ''; draw(); scrollTo(0, 0); return true; },
+  done: b => {
+    if (Date.now() - tapped < 600) return true; // podwójne dotknięcie nie zalicza dwóch serii
+    tapped = Date.now();
+    const { s } = find(b.dataset.id); s.d = true; at = s.id;
+    if (plates.queue(S.active, at).length) startRest(S.rest ?? REST, s.id); else stopRest();
+    hideToast(); commit(); return true;
+  },
+  skip: b => { at = b.dataset.id; draw(); return true; },
+  weight: b => { $('w-' + b.dataset.id).focus(); return true; },
   week: b => { week = Math.max(0, week + +b.dataset.v); draw(); return true; },
   open: b => { open[b.dataset.id] = +b.dataset.v; draw(); return true; },
   begin: b => { if (!S.active) begin(b.dataset.id); return true; },
@@ -272,7 +285,10 @@ document.addEventListener('input', ev => {
   if (f === 'plan') currentPlan(S).name = t.value;
   else if (f === 'day') dayOf(t.dataset.id).name = t.value;
   else if (f === 'ex') find(t.dataset.id).e.name = t.value;
-  else { const n = parseNum(t.value || t.placeholder, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; find(t.dataset.id).s[f] = n; }
+  else { const n = parseNum(t.value || t.placeholder, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; const { e, s } = find(t.dataset.id); s[f] = n;
+    if (t.dataset.len) t.dataset.len = t.value.length || 1;
+    if (f === 'w' && $('load')) $('load').innerHTML = plates.barbell(e.name, n);
+  }
   store();
 });
 // Po wyjściu z pola: puste nazwy dostają domyślną, błędne liczby wracają do poprzednich.
@@ -299,6 +315,7 @@ const isNumber = t => /^[rw]$/.test(t.dataset?.f);
 document.addEventListener('focusout', ev => {
   const t = ev.target; if (!isNumber(t)) return;
   const { s } = find(t.dataset.id) || {}; if (s) t.value = String(s[t.dataset.f]).replace('.', ',');
+  if (t.dataset.len) t.dataset.len = t.value.length;
   t.placeholder = '';
 });
 document.addEventListener('focusin', ev => {
@@ -368,7 +385,7 @@ document.addEventListener('submit', ev => {
   add(Object.values(LIB).flat().find(x => norm(x) === norm(v)) || v);
 });
 
-addEventListener('hashchange', () => { swap = ''; open = {}; $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { swap = ''; list = false; open = {}; $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
 draw();
 initRest(() => route()[0] === 'trening' && !!S?.active);
 startPwa(() => { if (route()[0] === 'konto') draw(); });

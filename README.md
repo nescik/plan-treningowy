@@ -30,6 +30,7 @@ python3 tools/wersja.py
 
 - `js/app.js`: przełączanie ekranów i obsługa przycisków
 - `js/views.js`: wygląd ekranów
+- `js/talerze.js`: ekrany motywu „Talerze” z własnym układem (start, trening, progres)
 - `css/talerze.css`: drugi wygląd, nadpisuje kolory z `css/style.css`
 - `js/store.js`: kształt danych i ich kopia w telefonie
 - `js/progress.js`: obliczanie postępu z historii
