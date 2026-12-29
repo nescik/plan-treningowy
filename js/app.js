@@ -245,7 +245,7 @@ document.addEventListener('input', ev => {
   if (f === 'plan') currentPlan(S).name = t.value;
   else if (f === 'day') dayOf(t.dataset.id).name = t.value;
   else if (f === 'ex') find(t.dataset.id).e.name = t.value;
-  else { const n = parseNum(t.value, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; find(t.dataset.id).s[f] = n; }
+  else { const n = parseNum(t.value || t.placeholder, f === 'r' ? 1 : 0, f === 'w'); if (n === null) return; find(t.dataset.id).s[f] = n; }
   store();
 });
 // Po wyjściu z pola: puste nazwy dostają domyślną, błędne liczby wracają do poprzednich.
@@ -260,8 +260,15 @@ document.addEventListener('change', ev => {
   else return;
   store();
 });
+// Dotknięta liczba szarzeje i czeka na nową. Bez wpisania niczego wraca poprzednia.
+const isNumber = t => /^[rw]$/.test(t.dataset?.f);
+document.addEventListener('focusout', ev => {
+  const t = ev.target; if (!isNumber(t)) return;
+  const { s } = find(t.dataset.id) || {}; if (s) t.value = String(s[t.dataset.f]).replace('.', ',');
+  t.placeholder = '';
+});
 document.addEventListener('focusin', ev => {
-  if (/^[rw]$/.test(ev.target.dataset.f)) ev.target.select();
+  if (isNumber(ev.target)) { ev.target.placeholder = ev.target.value; ev.target.value = ''; }
   if (ev.target.id === 'add-name') options();
 });
 

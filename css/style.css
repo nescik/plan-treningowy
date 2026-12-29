@@ -152,3 +152,7 @@ h2{font-size:20px}
 :is(.pri,.sec,.tick,.cal .done):focus-visible{outline-offset:-4px}
 :is(.pri,.tick[aria-pressed=true],.cal .done):focus-visible{outline-color:#16150f}
 @media (max-width:350px){.row input{font-size:15px;padding:0 2px}}
+/* Przytrzymanie palca nie zaznacza napisów, tylko w polach do pisania. */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text}
+.row input::placeholder{color:#8b8c83;opacity:1}
