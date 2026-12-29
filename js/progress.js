@@ -25,3 +25,10 @@ export function series({ rows }) {
   const points = [...days.values()].sort((a, b) => a.t - b.t).map(d => ({ t: d.t, v: weighted ? d.s.w : d.s.r, text: result(d.s) }));
   return { points, weighted, unit: weighted ? 'kg' : 'powt.' };
 }
+
+// Długość treningu w minutach. Bez próbnych poniżej minuty i takich, których ktoś zapomniał zakończyć.
+export const minutes = t => { const m = Math.round((t.end - t.start) / 6e4); return m > 0 && m < 360 ? m : null; };
+export function averageTime(log) {
+  const all = log.map(minutes).filter(m => m);
+  return all.length ? { avg: Math.round(all.reduce((a, b) => a + b, 0) / all.length), last: all.at(-1), n: all.length } : null;
+}

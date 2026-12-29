@@ -1,8 +1,8 @@
 // Widoki: każda funkcja dostaje dane i zwraca HTML ekranu.
-import { exercises, series } from './progress.js';
+import { exercises, series, minutes, averageTime } from './progress.js';
 import { OPTIONS, DEFAULT, clock } from './rest.js';
 import { currentPlan, planOf } from './store.js';
-import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural } from './util.js';
+import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural, stopwatch, minText } from './util.js';
 
 const PATHS = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 13l5 5 9-11"/>',
@@ -66,7 +66,8 @@ export function chosen(S) {
 const longDate = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
 
 export function progressTab(S) {
-  const title = '<h1 class="title" tabindex="-1">Progres</h1>', x = chosen(S);
+  const x = chosen(S), time = averageTime(S.log);
+  const title = '<h1 class="title" tabindex="-1">Progres</h1>' + (time ? `<section class="card time"><p class="mute">Średni czas treningu</p><p class="big">${minText(time.avg)}</p><p>Ostatni trening: ${minText(time.last)}</p></section>` : '');
   if (!x) return title + '<p class="mute">Zakończ pierwszy trening, a tutaj pojawi się wykres Twoich ciężarów.</p>' + tabs('progres');
   const { points: p, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
   const change = p.length < 2 ? 'Wykres pokaże zmianę po drugim treningu z tym ćwiczeniem.'
@@ -94,7 +95,7 @@ function previous(S, name, dayId) {
 
 export const progress = a => {
   const all = a.ex.flatMap(e => e.sets), n = all.filter(s => s.d).length;
-  return `<span class="mute">Zrobione ${n} z ${all.length} serii</span><div><i style="width:${all.length ? 100 * n / all.length : 0}%"></i></div>`;
+  return `<p class="line"><span class="mute">Zrobione ${n} z ${all.length} serii</span><b id="clock" role="timer" aria-label="Czas treningu">${stopwatch(Date.now() - a.start)}</b></p><div><i style="width:${all.length ? 100 * n / all.length : 0}%"></i></div>`;
 };
 
 export function workout(S) {
@@ -115,9 +116,9 @@ export function date(S, key) {
   const list = S.log.filter(t => dateKey(t.start) === key);
   const title = fromKey(key).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
   return head(title, 'start') + (list.length ? list.map(t => {
-    const min = Math.round((t.end - t.start) / 6e4);
+    const min = minutes(t);
     return `<section class="card"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
-      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}${min > 0 && min < 360 ? ', ' + min + ' min' : ''}</p>
+      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}</p>${min ? `<p>Czas treningu: <b>${minText(min)}</b></p>` : ''}
       <ul class="ex-list">${t.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul></section>`;
   }).join('') : '<p class="mute">Tego dnia nie ma zapisanego treningu.</p>') + `<div class="btns"><a class="sec" href="#start">Wróć do kalendarza</a></div>`;
 }

@@ -1,6 +1,6 @@
 // Trzyma pliki apki w telefonie, żeby otwierała się bez internetu.
 // VERSION i FILES uzupełnia tools/wersja.py. Uruchom go po każdej zmianie plików.
-const VERSION = '14cb9df3845e';
+const VERSION = '234d981c41ea';
 const FILES = [
   './',
   'manifest.webmanifest',

@@ -10,6 +10,13 @@ export const setsText = n => plural(n, 'seria', 'serie', 'serii');
 export const exText = n => plural(n, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń');
 export const result = s => s.r + ' × ' + (s.w ? fmt(s.w) + ' kg' : 'bez kg');
 
+// Czas trwania: licznik 42:07 albo 1:05:30 i opis 42 min albo 1 h 5 min.
+export const stopwatch = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
+  return h ? `${h}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`;
+};
+export const minText = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+
 // Data w czasie lokalnym, np. 2026-12-28.
 export const dateKey = t => {
   const d = new Date(t), p = n => String(n).padStart(2, '0');

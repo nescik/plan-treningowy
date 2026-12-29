@@ -1,5 +1,5 @@
 // Start aplikacji: przełączanie ekranów i reakcje na dotknięcia oraz wpisywanie.
-import { $, uid, esc, norm, parseNum, setsText, dateKey } from './util.js';
+import { $, uid, esc, norm, parseNum, setsText, dateKey, stopwatch } from './util.js';
 import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
 import { startRest, stopRest, initRest, paint as paintRest, DEFAULT as REST } from './rest.js';
@@ -73,6 +73,9 @@ function begin(id) {
   };
   store(); go('trening');
 }
+// Licznik czasu treningu liczy od zapisanej godziny startu, więc nie gubi się po zamknięciu apki.
+setInterval(() => { if (S?.active && $('clock')) $('clock').textContent = stopwatch(Date.now() - S.active.start); }, 1000);
+
 // Synchronizacja z chmurą: po zmianach, po powrocie do apki i po odzyskaniu internetu.
 let timer = 0, running = null;
 function status(s) { sync = s; if ($('sync')) $('sync').textContent = view.SYNC[s]; }

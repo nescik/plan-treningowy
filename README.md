@@ -6,6 +6,7 @@ Prosta aplikacja do układania planu i zapisywania treningów na siłowni, przez
 - konta z loginem i hasłem, dane w chmurze i kopia w telefonie
 - kilka planów do wyboru, każdy podzielony na dni, z osobnym ciężarem i powtórzeniami dla każdej serii
 - wykres postępu dla każdego ćwiczenia
+- pomiar czasu treningu i średni czas w Progresie
 - trening z odhaczaniem serii, zmianą ciężaru i podglądem poprzedniego wyniku
 
 ## Uruchomienie lokalne
