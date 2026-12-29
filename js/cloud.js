@@ -34,7 +34,7 @@ export async function changePassword(old, next) {
    - różni się tylko telefon: wysyłamy zmianę,
    - różni się tylko chmura: pobieramy zmianę,
    - różnią się oba: wygrywa ten telefon. */
-const FIELDS = ['plans', 'planId', 'active', 'chart', 'rest'];
+const FIELDS = ['plans', 'planId', 'active', 'chart', 'rest', 'muscles'];
 const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, sorted(v[k])])) : v ?? null;
 const text = v => JSON.stringify(sorted(v));

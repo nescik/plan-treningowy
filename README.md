@@ -6,6 +6,7 @@ Prosta aplikacja do układania planu i zapisywania treningów na siłowni, przez
 - konta z loginem i hasłem, dane w chmurze i kopia w telefonie
 - kilka planów do wyboru, każdy podzielony na dni, z osobnym ciężarem i powtórzeniami dla każdej serii
 - wykres postępu dla każdego ćwiczenia
+- liczba serii na każdą partię mięśniową w tygodniu
 - pomiar czasu treningu i średni czas w Progresie
 - trening z odhaczaniem serii, zmianą ciężaru i podglądem poprzedniego wyniku
 
@@ -35,7 +36,8 @@ python3 tools/wersja.py
 - `js/rest.js`: odliczanie przerwy między seriami
 - `fonts/`: krój Archivo (licencja OFL w `fonts/LICENCJA-Archivo.txt`)
 - `js/pwa.js`, `sw.js`: instalacja na telefonie, praca bez internetu i aktualizacje
-- `js/exercises.js`: lista ćwiczeń
+- `js/exercises.js`: lista ćwiczeń według partii
+- `js/muscles.js`: partie ćwiczeń i liczba serii w tygodniu
 
 ## Firebase
 

@@ -1,5 +1,6 @@
 // Widoki: każda funkcja dostaje dane i zwraca HTML ekranu.
 import { exercises, series, minutes, averageTime } from './progress.js';
+import { PARTS, partOf, week } from './muscles.js';
 import { OPTIONS, DEFAULT, clock } from './rest.js';
 import { currentPlan, planOf } from './store.js';
 import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural, stopwatch, minText } from './util.js';
@@ -65,9 +66,25 @@ export function chosen(S) {
 }
 const longDate = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
 
-export function progressTab(S) {
+// Liczba zrobionych serii na każdą partię w wybranym tygodniu.
+function weekCard(S, back) {
+  const w = week(S, back), max = Math.max(...w.rows.map(r => r[1]), w.unknown.reduce((a, u) => a + u.n, 0));
+  const short = d => d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+  const from = w.from.getMonth() === w.last.getMonth() ? w.from.getDate() : short(w.from);
+  const row = (name, n, c) => `<li class="mus ${c}"><span>${esc(name)}</span><i style="width:${100 * n / max}%"></i><b>${n}</b></li>`;
+  return `<section class="card week" aria-label="Serie na partię"><h2>Serie na partię</h2><div class="week-top">
+    <button class="icon" id="w-prev" data-a="week" data-v="1" aria-label="Wcześniejszy tydzień" ${w.older ? '' : 'disabled'}>${svg('back')}</button>
+    <p aria-live="polite"><b>${back ? back === 1 ? 'Poprzedni tydzień' : back + ' tyg. temu' : 'Ten tydzień'}</b><span class="mute">${from} – ${short(w.last)}, ${plural(w.trainings, 'trening', 'treningi', 'treningów')}</span></p>
+    <button class="icon" id="w-next" data-a="week" data-v="-1" aria-label="Późniejszy tydzień" ${back ? '' : 'disabled'}>${svg('next')}</button></div>` +
+    (w.trainings ? `<ul>${w.rows.map(([p, n]) => row(p, n, '')).join('')}${w.unknown.length ? row('Bez partii', w.unknown.reduce((a, u) => a + u.n, 0), 'nopart') : ''}</ul>` +
+      (w.unknown.length ? `<p class="mute none">Wybierz partię w edycji planu: ${w.unknown.map(u => esc(u.name)).join(', ')}</p>` : '') +
+      (w.none.length ? `<p class="mute none">Bez serii: ${w.none.join(', ').toLowerCase()}</p>` : '')
+      : '<p class="mute none">Brak treningów w tym tygodniu</p>') + '</section>';
+}
+
+export function progressTab(S, back) {
   const x = chosen(S), time = averageTime(S.log);
-  const title = '<h1 class="title" tabindex="-1">Progres</h1>' + (time ? `<section class="card time"><p class="mute">Średni czas treningu</p><p class="big">${minText(time.avg)}</p><p>Ostatni trening: ${minText(time.last)}</p></section>` : '');
+  const title = '<h1 class="title" tabindex="-1">Progres</h1>' + (time ? `<section class="card time"><p class="mute">Średni czas treningu</p><p class="big">${minText(time.avg)}</p><p>Ostatni trening: ${minText(time.last)}</p></section>` : '') + (x ? weekCard(S, back) : '');
   if (!x) return title + '<p class="mute">Zakończ pierwszy trening, a tutaj pojawi się wykres Twoich ciężarów.</p>' + tabs('progres');
   const { points: p, weighted, unit } = series(x), last = p.at(-1), diff = last.v - p[0].v;
   const change = p.length < 2 ? 'Wykres pokaże zmianę po drugim treningu z tym ćwiczeniem.'
@@ -143,6 +160,7 @@ export function plan(S) {
 export function edit(S, d) {
   return head('Edycja dnia', 'plan') + `<label for="day-name" style="margin-top:0">Nazwa dnia</label><input id="day-name" data-f="day" data-id="${esc(d.id)}" maxlength="40" autocomplete="off" value="${esc(d.name)}">` +
     d.ex.map((e, i) => `<section class="card"><input id="n-${esc(e.id)}" data-f="ex" data-id="${esc(e.id)}" maxlength="60" autocomplete="off" value="${esc(e.name)}" aria-label="Nazwa ćwiczenia" style="font-weight:600">
+      <div class="part"><label for="p-${esc(e.id)}">Partia</label><select id="p-${esc(e.id)}" data-part="${esc(e.id)}"><option value="">Wybierz</option>${PARTS.map(p => `<option ${p === partOf(S, e.name) ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       ${cap('')}${e.sets.map((s, j) => `<div class="row"><b>Seria ${j + 1}</b>${field('w', s.id, s.w, 'Ciężar w kg, seria ' + (j + 1))}${field('r', s.id, s.r, 'Powtórzenia, seria ' + (j + 1))}${icon('delset', s.id, 'Usuń serię ' + (j + 1), 'x', e.sets.length < 2)}</div>`).join('')}
       <div class="exfoot"><button class="grow" id="as-${esc(e.id)}" data-a="addset" data-id="${esc(e.id)}">+ Dodaj serię</button>${icon('up', e.id, 'Przesuń wyżej', 'up', !i)}${icon('down', e.id, 'Przesuń niżej', 'down', i === d.ex.length - 1)}${icon('delex', e.id, 'Usuń ćwiczenie', 'bin')}</div></section>`).join('') +
     `<div id="adder"><label for="add-name">Dodaj ćwiczenie</label><form id="add-form"><input id="add-name" autocomplete="off" maxlength="60" placeholder="Wybierz lub wpisz własne" role="combobox" aria-expanded="false" aria-controls="opts"><button class="pri">Dodaj</button></form><div id="opts" role="listbox" aria-label="Ćwiczenia" hidden></div></div>

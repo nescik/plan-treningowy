@@ -2,6 +2,7 @@
 import { $, uid, esc, norm, parseNum, setsText, dateKey, stopwatch } from './util.js';
 import { blank, sample, legacy, legacyDone, loadCopy, saveCopy, closeCopy, newDay, newExercise, newPlan, currentPlan, planOf } from './store.js';
 import { LIB } from './exercises.js';
+import { partOf, ownPart, setPart } from './muscles.js';
 import { startRest, stopRest, initRest, paint as paintRest, DEFAULT as REST } from './rest.js';
 import { startPwa, installed, canInstall, install } from './pwa.js';
 import * as cloud from './cloud.js';
@@ -13,6 +14,7 @@ import * as view from './views.js';
 let { user = null, S = null, base = null } = loadCopy() || {};
 let ready = !!user, needCode = false, busy = false, sync = 'ok', back = null, option = -1;
 const now = new Date();
+let week = 0; // ile tygodni temu pokazuje Progres
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
 const route = () => { const h = location.hash.slice(1), i = h.indexOf('-'); return i < 0 ? [h, ''] : [h.slice(0, i), h.slice(i + 1)]; };
@@ -31,7 +33,7 @@ function draw() {
   else if (name === 'plany') html = view.plans(S);
   else if (name === 'plan') html = view.plan(S);
   else if (name === 'edycja' && d) html = view.edit(S, d);
-  else if (name === 'progres') html = view.progressTab(S);
+  else if (name === 'progres') html = view.progressTab(S, week);
   else html = view.home(S, month);
   $('app').innerHTML = html;
   if ($('chart')) { const c = series(view.chosen(S)); drawChart($('chart'), c.points, c.unit); }
@@ -187,6 +189,7 @@ function finish() {
 // Akcje przycisków. Te, które zwracają true, same zapisują i rysują ekran.
 const act = {
   month: b => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.v, 1); },
+  week: b => { week = Math.max(0, week + +b.dataset.v); draw(); return true; },
   begin: b => { if (!S.active) begin(b.dataset.id); return true; },
   tick: b => {
     const { s } = find(b.dataset.id); s.d = !s.d;
@@ -256,13 +259,19 @@ document.addEventListener('change', ev => {
   const t = ev.target, f = t.dataset.f;
   if (t.id === 'rest-len') { S.rest = +t.value; if (!S.rest) stopRest(); store(); return; }
   if (t.id === 'chart-ex') { S.chart = t.value; commit(); return; }
+  if (t.dataset.part) { setPart(S, find(t.dataset.part).e.name, t.value); commit(); return; }
   if (f === 'plan' && !t.value.trim()) currentPlan(S).name = t.value = 'Mój plan';
   else if (f === 'day' && !t.value.trim()) dayOf(t.dataset.id).name = t.value = 'Dzień treningowy';
   else if (f === 'ex' && !t.value.trim()) find(t.dataset.id).e.name = t.value = 'Ćwiczenie';
   else if (f === 'r' || f === 'w') { const { s } = find(t.dataset.id); if (s) t.value = String(s[f]).replace('.', ','); }
-  else return;
+  else if (f !== 'ex') return;
+  if (f === 'ex') { // po zmianie nazwy ćwiczenie zachowuje wybraną partię
+    if (!partOf(S, t.value) && oldPart) setPart(S, t.value, oldPart);
+    oldPart = ownPart(S, t.value); $('p-' + t.dataset.id).value = partOf(S, t.value);
+  }
   store();
 });
+let oldPart = '';
 // Dotknięta liczba szarzeje i czeka na nową. Bez wpisania niczego wraca poprzednia.
 const isNumber = t => /^[rw]$/.test(t.dataset?.f);
 document.addEventListener('focusout', ev => {
@@ -272,6 +281,7 @@ document.addEventListener('focusout', ev => {
 });
 document.addEventListener('focusin', ev => {
   if (isNumber(ev.target)) { ev.target.placeholder = ev.target.value; ev.target.value = ''; }
+  if (ev.target.dataset?.f === 'ex') oldPart = ownPart(S, ev.target.value);
   if (ev.target.id === 'add-name') options();
 });
 
