@@ -6,7 +6,7 @@ import { currentPlan, planOf } from './store.js';
 import { esc, norm, fmt, exText, setsText, result, dateKey, fromKey, ago, plural, stopwatch, minText } from './util.js';
 
 const PATHS = {
-  back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 13l5 5 9-11"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', fold: '<path d="M7 10l5 5 5-5"/>', ok: '<path d="M5 13l5 5 9-11"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', chart: '<path d="M4 4v16h16M8 15l4-5 3 3 5-7"/>',
   user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -95,12 +95,22 @@ export function progressTab(S, back) {
     <div class="sect"><h2>Wyniki po kolei</h2></div><ul class="ex-list card" style="margin-top:0">${p.toReversed().map(q => `<li class="line"><a href="#data-${dateKey(q.t)}">${longDate(q.t)}</a><b>${q.text}</b></li>`).join('')}</ul>` + tabs('progres');
 }
 
-export function day(S, d) {
-  const list = `<ul class="ex-list card">${d.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul>`;
+// Lista ćwiczeń dnia: serie × najwięcej powtórzeń, a w rozwiniętym także najwyższy ciężar.
+// open: numer rozwiniętego ćwiczenia; -1, gdy wszystkie są zwinięte.
+function overview(id, ex, open = 0) {
+  return `<ul class="day">${ex.map((e, i) => {
+    const w = Math.max(0, ...e.sets.map(s => s.w)), on = i === open;
+    const size = `<span class="num">${e.sets.length}${e.sets.length ? ' × ' + Math.max(...e.sets.map(s => s.r)) : ''}</span>`;
+    return `<li class="${on ? 'on' : ''}"><button id="o-${esc(id)}-${i}" data-a="open" data-id="${esc(id)}" data-v="${on ? -1 : i}" aria-expanded="${on}"><span class="name">${esc(e.name)}</span>${
+      on ? `<span class="load">${size}<b>${w ? fmt(w) + ' kg' : 'bez kg'}</b></span>` : size + svg('fold')}</button></li>`;
+  }).join('')}</ul>`;
+}
+
+export function day(S, d, open) {
   if (!d.ex.length) return head(d.name, 'start') + `<p class="mute">Ten dzień nie ma jeszcze ćwiczeń.</p><div class="btns"><a class="pri" href="#edycja-${esc(d.id)}">Dodaj ćwiczenia</a></div>`;
-  if (S.active) return head(d.name, 'start') + `<p>Masz niezakończony trening: <b>${esc(S.active.dayName)}</b>. Zakończ go, zanim zaczniesz następny.</p><div class="btns"><a class="pri" href="#trening">Wróć do treningu</a></div>` + list;
-  return head(d.name, 'start') + `<h2>Rozpocząć ten trening?</h2><p class="mute">${exText(d.ex.length)}, ${setsText(count(d.ex))}</p>
-    <div class="btns" style="margin-top:14px"><button class="pri" id="begin" data-a="begin" data-id="${esc(d.id)}">Rozpocznij trening</button><a class="sec" href="#start">Jeszcze nie</a></div>${list}`;
+  const list = `<p class="mute">${exText(d.ex.length)}, ${setsText(count(d.ex))}</p>` + overview(d.id, d.ex, open[d.id]);
+  if (S.active) return head(d.name, 'start') + `<p>Masz niezakończony trening: <b>${esc(S.active.dayName)}</b>. Zakończ go, zanim zaczniesz następny.</p><div class="btns" style="margin-bottom:22px"><a class="pri" href="#trening">Wróć do treningu</a></div>` + list;
+  return head(d.name, 'start') + list + `<div class="startbar"><div><button class="pri" id="begin" data-a="begin" data-id="${esc(d.id)}">Rozpocznij trening</button></div></div>`;
 }
 
 // Wybór ćwiczenia z listy albo wpisanie własnego.
@@ -133,14 +143,13 @@ export function workout(S, swap) {
     `<div class="btns"><button class="pri" id="finish" data-a="finish">Zakończ trening</button><button class="txt danger" id="abandon" data-a="abandon">Porzuć bez zapisywania</button></div>`;
 }
 
-export function date(S, key) {
+export function date(S, key, open) {
   const list = S.log.filter(t => dateKey(t.start) === key);
   const title = fromKey(key).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
   return head(title, 'start') + (list.length ? list.map(t => {
     const min = minutes(t);
-    return `<section class="card"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
-      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}</p>${min ? `<p>Czas treningu: <b>${minText(min)}</b></p>` : ''}
-      <ul class="ex-list">${t.ex.map(e => `<li><h3>${esc(e.name)}</h3><p class="mute">${e.sets.map(result).join(', ')}</p></li>`).join('')}</ul></section>`;
+    return `<section class="past"><div class="edit-row"><h2 style="flex:1">${esc(t.dayName)}</h2>${icon('dellog', t.id, 'Usuń ten trening z historii', 'bin')}</div>
+      <p class="mute">${t.planName ? esc(t.planName) + ', ' : ''}${setsText(count(t.ex))}</p>${min ? `<p>Czas treningu: <b>${minText(min)}</b></p>` : ''}${overview(t.id, t.ex, open[t.id])}</section>`;
   }).join('') : '<p class="mute">Tego dnia nie ma zapisanego treningu.</p>') + `<div class="btns"><a class="sec" href="#start">Wróć do kalendarza</a></div>`;
 }
 

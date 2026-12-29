@@ -15,6 +15,7 @@ let { user = null, S = null, base = null } = loadCopy() || {};
 let ready = !!user, needCode = false, busy = false, sync = 'ok', back = null, option = -1;
 const now = new Date();
 let swap = ''; // id ćwiczenia zamienianego w trakcie treningu
+let open = {}; // rozwinięte ćwiczenie na liście: { id dnia lub treningu: numer }
 let week = 0; // ile tygodni temu pokazuje Progres
 let month = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -29,8 +30,8 @@ function draw() {
   else if (!user || needCode) html = view.gate(needCode ? 'kod' : name === 'nowe' ? 'nowe' : 'login', !!legacy());
   else if (name === 'konto') html = view.account(user, sync, !!legacy(), installed() ? '' : canInstall() ? 'button' : 'text');
   else if (name === 'trening' && S.active) html = view.workout(S, swap);
-  else if (name === 'dzien' && d) html = view.day(S, d);
-  else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id);
+  else if (name === 'dzien' && d) html = view.day(S, d, open);
+  else if (name === 'data' && /^\d{4}-\d\d-\d\d$/.test(id)) html = view.date(S, id, open);
   else if (name === 'plany') html = view.plans(S);
   else if (name === 'plan') html = view.plan(S);
   else if (name === 'edycja' && d) html = view.edit(S, d);
@@ -191,6 +192,7 @@ function finish() {
 const act = {
   month: b => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.v, 1); },
   week: b => { week = Math.max(0, week + +b.dataset.v); draw(); return true; },
+  open: b => { open[b.dataset.id] = +b.dataset.v; draw(); return true; },
   begin: b => { if (!S.active) begin(b.dataset.id); return true; },
   tick: b => {
     const { s } = find(b.dataset.id); s.d = !s.d;
@@ -355,7 +357,7 @@ document.addEventListener('submit', ev => {
   add(Object.values(LIB).flat().find(x => norm(x) === norm(v)) || v);
 });
 
-addEventListener('hashchange', () => { swap = ''; $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { swap = ''; open = {}; $('ask').close(); draw(); scrollTo(0, 0); $('app').querySelector('h1')?.focus({ preventScroll: true }); });
 draw();
 initRest(() => route()[0] === 'trening' && !!S?.active);
 startPwa(() => { if (route()[0] === 'konto') draw(); });
